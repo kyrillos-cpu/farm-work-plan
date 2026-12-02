@@ -15,7 +15,7 @@
 <style>
 :root{--g:#2e6b3a;--g2:#e8f1e6;--bg:#f4f7f3;--t:#1f2a22;--m:#6b776d;--r:#c0392b;--o:#e08a1e;--b:#2f7bbf;--ok:#27964f;--line:#e3e9e1}
 *{box-sizing:border-box}
-body{margin:0;font-family:"Cairo",Tahoma,Arial,sans-serif;background:var(--bg);color:var(--t);font-size:15px}
+body{margin:0;overflow-x:hidden;font-family:"Cairo",Tahoma,Arial,sans-serif;background:var(--bg);color:var(--t);font-size:15px}
 .top{position:sticky;top:0;z-index:5}
 header{background:var(--g);color:#fff;padding:10px 16px;display:flex;justify-content:space-between;align-items:center}
 header small{opacity:.85}
@@ -45,9 +45,9 @@ h3{margin:2px 0 8px;font-size:16px}
 .chips{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap;align-items:center}
 .chip{border:1px solid var(--line);background:#fff;border-radius:18px;padding:6px 14px;cursor:pointer;font:inherit;color:var(--t)}
 .chip.on{background:var(--g);color:#fff;border-color:var(--g)}
-.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:10px}
 .stat{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 4px;text-align:center;font-size:13px;color:var(--m)}
-.stat b{display:block;font-size:24px;color:var(--t)}
+.stat b{display:block;font-size:clamp(17px,5.5vw,24px);color:var(--t);overflow-wrap:anywhere}
 table{width:100%;border-collapse:collapse}
 th,td{padding:8px 4px;border-bottom:1px solid var(--line);text-align:start;font-size:14px;vertical-align:top}
 th{color:var(--m);font-weight:600}
@@ -812,7 +812,8 @@ function cashView(){
   const custTot = hs.reduce((a, n) => a + (bal['custody:' + n] || 0), 0);
   let h = '';
   if (mgr) {
-    h += `<div class="stats"><div class="stat"><b>${num(bal.main || 0)}</b>الخزنة الأم</div><div class="stat"><b>${num(custTot)}</b>في العهد</div><div class="stat"><b>${num((bal.main || 0) + custTot)}</b>إجمالي النقدية</div></div>
+    h += `<div class="stat" style="margin-bottom:8px"><b>${num((bal.main || 0) + custTot)}</b>إجمالي النقدية</div>
+      <div class="stats" style="grid-template-columns:repeat(2,minmax(0,1fr))"><div class="stat"><b>${num(bal.main || 0)}</b>الخزنة الأم</div><div class="stat"><b>${num(custTot)}</b>في العهد</div></div>
       <div class="chips"><button class="chip ${CBOX === 'main' ? 'on' : ''}" onclick="CBOX='main';render()">🏦 الخزنة الأم</button>
       ${hs.map(n => `<button class="chip ${CBOX === 'custody:' + n ? 'on' : ''}" onclick="CBOX='custody:${escv(n)}';render()">💼 ${esc(n)}: ${num(bal['custody:' + n] || 0)}</button>`).join('')}</div>`;
   } else {
@@ -831,7 +832,7 @@ function cashView(){
   h += `<div class="card" style="padding:4px 10px">${ML.slice().reverse().map(x => { const c = x.c;
       const canDel = mgr || (c.kind === 'مصروف' && c.by === S.me.name);
       return `<div class="crow"><div style="flex:1;min-width:0"><div style="white-space:pre-wrap">${cashDesc(c)}</div>
-        <div class="muted">${c.date}${c.category ? ' · ' + escv(c.category) : ''}${c.kind !== 'مصروف' && c.notes ? ' · ' + esc(c.notes) : ''}${mgr ? ' · ' + esc(c.by) : ''}</div></div>
+        <div class="muted">${c.date}${c.category ? ' · ' + escv(c.category) : ''}${c.notes && ['بيع', 'سلفة', 'رد سلفة', 'سلفة صادرة', 'تحصيل سلفة', 'تحويل', 'رد عهدة'].includes(c.kind) ? ' · ' + esc(c.notes) : ''}${mgr ? ' · ' + esc(c.by) : ''}</div></div>
         <div style="text-align:end;white-space:nowrap"><b style="color:${x.inn ? 'var(--ok)' : 'var(--r)'}">${x.inn ? '+' : '−'}${num(x.a)}</b><div class="muted">رصيد ${num(x.bal)}</div>
         ${canDel ? `<button class="x" onclick="delCash('${c.id}')">✕</button>` : ''}</div></div>`; }).join('')}</div>`;
   if (mgr && CBOX === 'main') h += loansCard() + custodyInfo(CMONTH) + monthReport(CMONTH);
