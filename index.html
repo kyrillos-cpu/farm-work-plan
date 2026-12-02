@@ -87,11 +87,13 @@ const RST = {'مستني':'t-or','موافق':'t-ok','مرفوض':'t-red','ات�
 const WST = {'لسه':'t-red','شغال':'t-or','تم':'t-ok'};
 const BCATS = ['سماد','مبيدات','خامات','عمالة','صيانة','وقود','أخرى'];
 
-let EDITREQ = '', BPRI = 'متوسطة';
+let EDITREQ = '', BPRI = 'متوسطة', WPRI = 'متوسطة';
 const PRIS = ['عاجلة', 'عالية', 'متوسطة', 'منخفضة'], PRIC = { 'عاجلة': 't-red', 'عالية': 't-or', 'متوسطة': 't-b', 'منخفضة': 't-g' };
 const PRIX = { 'عاجلة': '#c0392b', 'عالية': '#e08a1e', 'متوسطة': '#2f7bbf', 'منخفضة': '#8a948c' };
 let LTYPE = 'يومية', PAY = 'يومية', PAYWEEK = 0, WKIND = 'تشغيل';
 const isTask = w => w.src === 'task';
+const wpr = w => PRIS.indexOf(w.priority || 'متوسطة');
+const byPri = (a, b) => wpr(a) - wpr(b);
 let PIN = '', S = null, TAB = 0, DAY = null, BMONTH = 'next', busy = false;
 try { PIN = localStorage.getItem('fwp_phone') || ''; } catch (e) {}
 
@@ -145,7 +147,7 @@ function saveCache(){ try { localStorage.setItem('fwp_cache', JSON.stringify({ p
 function nowStr(){ const d = new Date(); return ymd(d) + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
 function localApply(a, d){
   const tmp = 'tmp' + Date.now(), me = S.me.name, f = (l, id) => l.find(x => x.id === id) || {}, rm = (k, id) => S[k] = S[k].filter(x => x.id !== id);
-  if (a === 'addWork') S.work.push({ id: tmp, date: d.date, task: d.task, hosha: d.hosha, workers: Number(d.workers) || 0, ltype: d.ltype, notes: d.notes, by: me, status: 'لسه', names: '', sup: d.sup, approval: S.me.role === 'manager' ? 'معتمد' : 'بانتظار', appNote: '', log: '', src: d.src, pay: d.pay, rate: Number(d.rate) || '', unit: d.unit, units: '', actual: '', contractor: '' });
+  if (a === 'addWork') S.work.push({ priority: d.priority || 'متوسطة', id: tmp, date: d.date, task: d.task, hosha: d.hosha, workers: Number(d.workers) || 0, ltype: d.ltype, notes: d.notes, by: me, status: 'لسه', names: '', sup: d.sup, approval: S.me.role === 'manager' ? 'معتمد' : 'بانتظار', appNote: '', log: '', src: d.src, pay: d.pay, rate: Number(d.rate) || '', unit: d.unit, units: '', actual: '', contractor: '' });
   if (a === 'updWork') { const w = f(S.work, d.id); Object.assign(w, { status: d.status, names: d.names });
     if (d.status === 'تم') { w.actual = d.actual === '' ? w.workers : Number(d.actual); w.contractor = d.contractor; if (d.units !== '') w.units = Number(d.units); if (w.pay !== 'وحدة' && !w.rate) w.rate = (S.settings || {}).wage || ''; } }
   if (a === 'approveWork') Object.assign(f(S.work, d.id), { approval: d.approval, appNote: d.note });
@@ -167,6 +169,7 @@ function localApply(a, d){
   if (a === 'editWork') { const w = f(S.work, d.id); if (d.task !== undefined) w.task = d.task; if (d.notes !== undefined) w.notes = d.notes; }
   if (a === 'editLog') { const w = f(S.work, d.id); let l = []; try { l = w.log ? JSON.parse(w.log) : []; } catch (e) {} if (l[d.idx]) { l[d.idx].text = d.text; l[d.idx].edited = nowStr(); } w.log = JSON.stringify(l); }
   if (a === 'editBudget') { const b = f(S.budget, d.id); if (d.item !== undefined) b.item = d.item; if (d.amount !== undefined) b.amount = Number(d.amount); }
+  if (a === 'priWork') Object.assign(f(S.work, d.id), { priority: d.priority });
   if (a === 'priBudget') Object.assign(f(S.budget, d.id), { priority: d.priority });
   if (a === 'addUser') {
     if (S.users.some(u => u.phone === d.phone)) throw new Error('الرقم ده متسجل قبل كده');
@@ -210,7 +213,7 @@ const DRAFT_KEYS = {
 function clearDraft(action, d){
   const k = DRAFT_KEYS[action]; if (!k) return;
   (typeof k === 'function' ? k(d || {}) : k).forEach(id => { delete DRAFT[id]; const e = document.getElementById(id); if (e && e.tagName !== 'SELECT') e.value = ''; });
-  if (action === 'addWork') ADD_OPEN = false;
+  if (action === 'addWork') { ADD_OPEN = false; WPRI = 'متوسطة'; }
   saveDraft();
 }
 function applyDraft(){
@@ -345,8 +348,8 @@ function fromProg(key){
 function workView(){
   const role = S.me.role;
   if (!DAY) DAY = role === 'engineer' ? addDays(1) : addDays(0);
-  const tasks = S.work.filter(w => isTask(w) && w.status !== 'تم' && (!w.approval || w.approval !== 'بانتظار' || role !== 'manager')).sort((a, b) => a.date.localeCompare(b.date));
-  const list = S.work.filter(w => w.date === DAY && !(isTask(w) && w.status !== 'تم'));
+  const tasks = S.work.filter(w => isTask(w) && w.status !== 'تم' && (!w.approval || w.approval !== 'بانتظار' || role !== 'manager')).sort((a, b) => byPri(a, b) || a.date.localeCompare(b.date));
+  const list = S.work.filter(w => w.date === DAY && !(isTask(w) && w.status !== 'تم')).sort((a, b) => ((a.status === 'تم') - (b.status === 'تم')) || byPri(a, b));
   const isDaily = w => (w.ltype || 'يومية') === 'يومية';
   const tot = list.filter(isDaily).reduce((a, w) => a + (Number(w.workers) || 0), 0);
   const fixed = list.filter(w => !isDaily(w)).reduce((a, w) => a + (Number(w.workers) || 0), 0);
@@ -375,6 +378,7 @@ function workView(){
         <datalist id="ul"><option value="فدان"><option value="خط"><option value="شجرة"><option value="صندوق"></datalist>` : ''}` : ''}
       <div class="grid2"><input id="w_hosha" list="hl" placeholder="الحوشة" value="${P ? esc(P.crop) : ''}"><input id="w_n" type="number" min="0" inputmode="numeric" placeholder="العدد"></div>
       <datalist id="hl">${hoshas.map(x => `<option value="${esc(x)}">`).join('')}</datalist>` : `<div class="muted">📅 الموعد: ${dayName(DAY)} — غيّره من التاريخ اللي فوق</div>`}
+      <div class="chips" style="margin:8px 0 0"><span class="muted">الأولوية:</span>${PRIS.map(p => `<button class="chip pri ${WPRI === p ? 'on' : ''}" style="--pc:${PRIX[p]}" onclick="WPRI='${p}';render(true)">${p}</button>`).join('')}</div>
       <div class="muted" style="margin-top:4px">🎯 المسؤول عن التنفيذ</div>
       <select id="w_sup">${assignees().map(u => `<option value="${escv(u.name)}">${esc(u.name)} — ${u.role === 'engineer' ? 'مهندس تنفيذي' : 'مشرف عمالة'}</option>`).join('')}${WKIND === 'تشغيل' ? '<option value="">أي مشرف</option>' : ''}</select>
       ${role === 'engineer' ? '<div class="muted">أمر التشغيل هيوصل للمدير للاعتماد الأول</div>' : ''}
@@ -392,7 +396,7 @@ function workView(){
 
   h += list.length ? list.map(workCard).join('') : `<div class="empty">مفيش شغل متسجل لـ ${dayName(DAY)}</div>`;
   if (DAY === addDays(0)) {
-    const late = S.work.filter(w => !isTask(w) && w.date < DAY && w.status !== 'تم' && (!w.approval || w.approval !== 'مرفوض')).sort((x, y) => x.date.localeCompare(y.date));
+    const late = S.work.filter(w => !isTask(w) && w.date < DAY && w.status !== 'تم' && (!w.approval || w.approval !== 'مرفوض')).sort((x, y) => byPri(x, y) || x.date.localeCompare(y.date));
     if (late.length) h += `<div class="sec" style="color:var(--r)">⏳ أوامر تشغيل من أيام فاتت ولسه مخلصتش (${late.length})</div>` + late.map(workCard).join('');
   }
 
@@ -413,7 +417,9 @@ function workCard(w){
   let log = [];
   try { log = typeof w.log === 'string' ? (w.log ? JSON.parse(w.log) : []) : (w.log || []); } catch (e) {}
   const canEdit = mgr || w.by === S.me.name;
-  let h = `<div class="card ${!ok ? 'pend' : ''}"><div class="row">${EDIT === 'wt:' + w.id ? editBox('wt:' + w.id, w.task, 3) : `<b style="white-space:pre-wrap">${esc(w.task)}${w.hosha ? ' — ' + esc(w.hosha) : ''}</b>`}
+  const wp = w.priority || 'متوسطة', canPri = (mgr || w.by === S.me.name) && w.status !== 'تم';
+  const priTag = `<span class="tag ${PRIC[wp]}" style="font-size:11px;${canPri ? 'cursor:pointer' : ''}" ${canPri ? `onclick="cycleWPri('${w.id}')"` : ''}>${wp}${canPri ? ' ⇅' : ''}</span>`;
+  let h = `<div class="card ${!ok ? 'pend' : ''}" style="${w.status !== 'تم' ? 'border-inline-start:5px solid ' + PRIX[wp] : ''}"><div style="margin-bottom:4px">${priTag}</div><div class="row">${EDIT === 'wt:' + w.id ? editBox('wt:' + w.id, w.task, 3) : `<b style="white-space:pre-wrap">${esc(w.task)}${w.hosha ? ' — ' + esc(w.hosha) : ''}</b>`}
     ${ok ? (() => { const st = isTask(w) && w.status === 'لسه' && log.length ? 'شغال' : w.status; return `<span class="tag ${WST[st] || 't-g'}">${escv(st)}</span>`; })() : `<span class="tag ${APPT[w.approval][0]}">${APPT[w.approval][1]}</span>`}</div>
     ${isTask(w) ? `<div class="muted">📝 مهمة · الموعد ${dayName(w.date)} · من ${esc(w.by)}${w.status !== 'تم' && w.date < addDays(0) ? ' <span class="tag t-red">متأخر</span>' : ''}</div>`
       : `<div class="muted">${w.date !== DAY ? dayName(w.date) + (w.status !== 'تم' && w.date < addDays(0) ? ' <span class="tag t-red">متأخر</span>' : '') + ' · ' : ''}👷 ${(w.ltype || 'يومية') === 'يومية' ? 'عمالة باليومية' : 'عمالة ثابتة'}: ${esc(w.workers)} · من ${esc(w.by)}</div>`}
@@ -452,6 +458,11 @@ function workCard(w){
   if (btns.length) h += `<div class="btns">${btns.join('')}</div>`;
   return h + '</div>';
 }
+function cycleWPri(id){
+  const w = S.work.find(x => x.id === id); if (!w) return;
+  const n = PRIS[(PRIS.indexOf(w.priority || 'متوسطة') + 1) % PRIS.length];
+  run('priWork', { id, priority: n }, 'الأولوية: ' + n);
+}
 function approveWork(id, approval){ run('approveWork', { id, approval, note: val('an_' + id) }, approval === 'معتمد' ? 'اتعتمد ✔' : 'اترفض'); }
 function commentWork(id){ const text = val('wc_' + id); if (!text) return toast('اكتب المرحلة أو التعليق'); run('commentWork', { id, text }, 'اتضاف ✔'); }
 const assignees = () => S.me.role === 'manager' ? S.users.filter(u => u.role === 'engineer' || u.role === 'supervisor')
@@ -460,12 +471,12 @@ function addWork(){
   const task = val('w_task'); if (!task) return toast('اكتب الشغلانة');
   if (WKIND === 'مهمة') {
     if (!val('w_sup')) return toast('اختار المسؤول عن التنفيذ');
-    return run('addWork', { date: DAY, task, hosha: '', workers: 0, ltype: 'ثابتة', sup: val('w_sup'), notes: val('w_notes'), src: 'task', pay: 'يومية', rate: '', unit: '' }, 'اتبعت ✔');
+    return run('addWork', { priority: WPRI, date: DAY, task, hosha: '', workers: 0, ltype: 'ثابتة', sup: val('w_sup'), notes: val('w_notes'), src: 'task', pay: 'يومية', rate: '', unit: '' }, 'اتبعت ✔');
   }
   const pay = LTYPE === 'يومية' ? PAY : 'يومية';
   if (LTYPE === 'يومية' && !(Number(val('w_rate')) > 0)) return toast(pay === 'وحدة' ? 'اكتب سعر الوحدة' : 'اكتب الأجرة اليومية للفرد');
   const src = PREFILL && PREFILL.date === DAY ? PREFILL.key : '';
-  run('addWork', { date: DAY, task, hosha: val('w_hosha'), workers: val('w_n'), ltype: LTYPE, sup: val('w_sup'), notes: val('w_notes'),
+  run('addWork', { priority: WPRI, date: DAY, task, hosha: val('w_hosha'), workers: val('w_n'), ltype: LTYPE, sup: val('w_sup'), notes: val('w_notes'),
     src, pay, rate: val('w_rate'), unit: val('w_unit') }, 'اتضافت ✔');
   PREFILL = null;
 }
