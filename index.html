@@ -317,13 +317,14 @@ function logout(){
 }
 
 /* ===================== التابات ===================== */
+const openBudget = () => S.budget.filter(b => b.month === S.months.current && b.status !== 'ملغي' && b.status !== 'تم').length;
 const pendingReqs = () => S.requests.filter(r => r.status === 'مستني').length;
 const isMine = o => o.to === S.me.name || o.to === 'الكل';
 const myOpenWork = () => S.work.filter(w => isAssignee(w) && w.status !== 'تم' && (!w.approval || w.approval === 'معتمد') && (isTask(w) || w.date <= addDays(0))).length;
 const openOrders  = () => S.orders.filter(o => o.status !== 'تم' && isMine(o)).length;
 const TABS = {
-  manager:   [['الرئيسية', sumView], ['الطلبات', reqView, pendingReqs], ['الشغل', workView, () => S.work.filter(w => w.approval === 'بانتظار').length], ['الخزنة', cashView], ['البادجيت', budView], ['الإجازات', leaveView, () => LV().filter(l => l.status === 'بانتظار').length + lvLate().length], ['التسجيل', usersView]],
-  engineer:  [['الشغل', workView, myOpenWork], ['طلباتي', reqView], ['العهدة', cashView], ['البادجيت', budView], ['الإجازات', leaveView]],
+  manager:   [['الرئيسية', sumView], ['الطلبات', reqView, pendingReqs], ['الشغل', workView, () => S.work.filter(w => w.approval === 'بانتظار').length], ['الخزنة', cashView], ['البادجيت', budView, openBudget], ['الإجازات', leaveView, () => LV().filter(l => l.status === 'بانتظار').length + lvLate().length], ['التسجيل', usersView]],
+  engineer:  [['الشغل', workView, myOpenWork], ['طلباتي', reqView], ['العهدة', cashView], ['البادجيت', budView, openBudget], ['الإجازات', leaveView]],
   supervisor:[['الشغل', workView, myOpenWork]]
 };
 function goTab(name){ TAB = Math.max(0, TABS[S.me.role].findIndex(t => t[0] === name)); render(); scrollTo(0, 0); }
