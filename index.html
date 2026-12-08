@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Farm Work Plan</title>
-<link rel="icon" type="image/svg+xml" href="icon.svg">
-<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/svg+xml" href="icon.svg?v=2">
+<link rel="apple-touch-icon" href="icon-180.png?v=2">
 <link rel="manifest" href="manifest.json">
-<meta name="theme-color" content="#2e6b3a">
+<meta name="theme-color" content="#244e6b">
 <meta name="apple-mobile-web-app-title" content="Farm Work Plan">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://script.google.com">
@@ -72,25 +72,25 @@ details>summary::-webkit-details-marker{display:none}
 .loading{text-align:center;padding:40px;color:var(--m)}
 
 /* ===== الثيم الهادي الملوّن ===== */
-body{background:linear-gradient(160deg,#eaf6f0 0%,#eef4fb 40%,#fbf1ea 75%,#f4eefa 100%) fixed}
-header{background:linear-gradient(120deg,#2f7a5f,#3a8f8a 55%,#5a8fc0)}
+body{background:linear-gradient(160deg,#dcefe6 0%,#e1ebf7 40%,#f6e4d8 75%,#e9e1f5 100%) fixed}
+header{background:linear-gradient(120deg,#244e6b,#2f5f8f 55%,#4a4f96)}
 .hbtn{background:#ffffff2e;border-radius:10px}
 nav{background:#ffffffcc;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-bottom:1px solid #e4ebe7}
 nav button{--c:#2f7a5f;--cb:#e6f4ee;background:var(--cb);border:1px solid transparent;color:var(--c);font-weight:600;border-radius:12px}
-nav button:nth-child(7n+1){--c:#2f7a5f;--cb:#e3f4ec}
-nav button:nth-child(7n+2){--c:#2f6fa8;--cb:#e4effa}
-nav button:nth-child(7n+3){--c:#3c8d5a;--cb:#e8f5e4}
-nav button:nth-child(7n+4){--c:#b0701e;--cb:#fdf0dc}
-nav button:nth-child(7n+5){--c:#7656b0;--cb:#efe9fa}
-nav button:nth-child(7n+6){--c:#c25a6a;--cb:#fce8ea}
-nav button:nth-child(7n+7){--c:#4f6472;--cb:#e9eef2}
+nav button:nth-child(7n+1){--c:#2a6b53;--cb:#d3ebdf}
+nav button:nth-child(7n+2){--c:#285f92;--cb:#d5e5f5}
+nav button:nth-child(7n+3){--c:#337a4c;--cb:#d9ecd3}
+nav button:nth-child(7n+4){--c:#975e15;--cb:#f8e2c2}
+nav button:nth-child(7n+5){--c:#644698;--cb:#e3daf4}
+nav button:nth-child(7n+6){--c:#a84858;--cb:#f6d8dc}
+nav button:nth-child(7n+7){--c:#41535f;--cb:#dbe3e9}
 nav button.on{background:var(--c);border-color:var(--c);color:#fff;box-shadow:0 3px 10px -4px var(--c)}
 .card{border:0;border-radius:16px;box-shadow:0 1px 2px #1f3a2f0d,0 6px 18px -10px #1f3a2f2e}
 .stat{border:0;border-radius:16px;box-shadow:0 6px 16px -12px #1f3a2f40}
-.stat:nth-child(3n+1){background:#e3f4ec}.stat:nth-child(3n+2){background:#e4effa}.stat:nth-child(3n+3){background:#fdf0dc}
+.stat:nth-child(3n+1){background:#d3ebdf}.stat:nth-child(3n+2){background:#d5e5f5}.stat:nth-child(3n+3){background:#f8e2c2}
 .stat b{color:#24312b}
 .sec{color:#4d5f57;display:flex;align-items:center;gap:6px}
-.sec::before{content:"";width:5px;height:16px;border-radius:3px;background:linear-gradient(#3a8f8a,#5a8fc0)}
+.sec::before{content:"";width:5px;height:16px;border-radius:3px;background:linear-gradient(#2f5f8f,#4a4f96)}
 .btn{border-radius:10px;box-shadow:0 3px 8px -5px #0005}.btn.l{background:#eef3f1;box-shadow:none}
 .chip{border-radius:20px}
 input,select,textarea{border:1px solid #d6e0db;border-radius:10px;background:#fbfdfc}
@@ -296,7 +296,7 @@ async function refresh(silent){
 /* ===================== الدخول ===================== */
 function loginView(){
   $('#app').innerHTML = trHTML(`<div id="login">
-    <img src="icon.svg" alt="" style="width:96px;height:96px;border-radius:24px;box-shadow:0 4px 14px #0002"><h2 style="margin:6px 0 18px">Farm Work Plan</h2>
+    <img src="icon.svg?v=2" alt="" style="width:96px;height:96px;border-radius:24px;box-shadow:0 4px 14px #0002"><h2 style="margin:6px 0 18px">Farm Work Plan</h2>
     <input id="pin" type="tel" inputmode="numeric" dir="ltr" style="text-align:center" placeholder="رقم الموبايل" onkeydown="if(event.key==='Enter')doLogin()">
     <button class="btn full" onclick="doLogin()">دخول</button></div>`);
 }
@@ -344,7 +344,7 @@ function render(keep){
   if (TAB >= tabs.length) TAB = 0;
   const y = window.scrollY;
   $('#app').innerHTML = trHTML(`<div class="top"><header>
-      <div><b style="display:inline-flex;align-items:center;gap:6px"><img src="icon.svg" alt="" style="width:26px;height:26px;border-radius:7px">Farm Work Plan</b><br><small>${esc(S.me.name)}${INFLIGHT ? ' · ⏳ بيتحفظ…' : ''}</small></div>
+      <div><b style="display:inline-flex;align-items:center;gap:6px"><img src="icon.svg?v=2" alt="" style="width:28px;height:28px;border-radius:8px;box-shadow:0 0 0 2px #ffffffb3">Farm Work Plan</b><br><small>${esc(S.me.name)}${INFLIGHT ? ' · ⏳ بيتحفظ…' : ''}</small></div>
       <div class="hbar">${S.me.role === 'manager' ? `<button class="hbtn" onclick="setLang(LANG === 'en' ? 'ar' : 'en')">${LANG === 'en' ? 'ع' : 'EN'}</button> ` : ''}<button class="hbtn" onclick="refresh()">↻ تحديث</button> <button class="hbtn" onclick="logout()">خروج</button></div>
     </header>
     ${tabs.length > 1 ? `<nav>${tabs.map((t, i) => { const n = t[2] ? t[2]() : 0;
