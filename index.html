@@ -13,7 +13,7 @@
 <link rel="preconnect" href="https://script.google.com">
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
-:root{--g:#2e6b3a;--g2:#e8f1e6;--bg:#f4f7f3;--t:#1f2a22;--m:#6b776d;--r:#c0392b;--o:#e08a1e;--b:#2f7bbf;--ok:#27964f;--line:#e3e9e1}
+:root{--g:#2f7a5f;--g2:#e6f4ee;--bg:#f3f6f4;--t:#24312b;--m:#6f7d77;--r:#d1495b;--o:#e8903a;--b:#3a86c8;--ok:#2fa36b;--line:#e4ebe7}
 *{box-sizing:border-box}
 body{margin:0;overflow-x:hidden;font-family:"Cairo",Tahoma,Arial,sans-serif;background:var(--bg);color:var(--t);font-size:15px}
 .top{position:sticky;top:0;z-index:5}
@@ -70,6 +70,35 @@ th{color:var(--m);font-weight:600}
 details>summary{cursor:pointer;color:var(--g);font-weight:700;list-style:none}
 details>summary::-webkit-details-marker{display:none}
 .loading{text-align:center;padding:40px;color:var(--m)}
+
+/* ===== الثيم الهادي الملوّن ===== */
+body{background:linear-gradient(160deg,#eaf6f0 0%,#eef4fb 40%,#fbf1ea 75%,#f4eefa 100%) fixed}
+header{background:linear-gradient(120deg,#2f7a5f,#3a8f8a 55%,#5a8fc0)}
+.hbtn{background:#ffffff2e;border-radius:10px}
+nav{background:#ffffffcc;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-bottom:1px solid #e4ebe7}
+nav button{--c:#2f7a5f;--cb:#e6f4ee;background:var(--cb);border:1px solid transparent;color:var(--c);font-weight:600;border-radius:12px}
+nav button:nth-child(7n+1){--c:#2f7a5f;--cb:#e3f4ec}
+nav button:nth-child(7n+2){--c:#2f6fa8;--cb:#e4effa}
+nav button:nth-child(7n+3){--c:#3c8d5a;--cb:#e8f5e4}
+nav button:nth-child(7n+4){--c:#b0701e;--cb:#fdf0dc}
+nav button:nth-child(7n+5){--c:#7656b0;--cb:#efe9fa}
+nav button:nth-child(7n+6){--c:#c25a6a;--cb:#fce8ea}
+nav button:nth-child(7n+7){--c:#4f6472;--cb:#e9eef2}
+nav button.on{background:var(--c);border-color:var(--c);color:#fff;box-shadow:0 3px 10px -4px var(--c)}
+.card{border:0;border-radius:16px;box-shadow:0 1px 2px #1f3a2f0d,0 6px 18px -10px #1f3a2f2e}
+.stat{border:0;border-radius:16px;box-shadow:0 6px 16px -12px #1f3a2f40}
+.stat:nth-child(3n+1){background:#e3f4ec}.stat:nth-child(3n+2){background:#e4effa}.stat:nth-child(3n+3){background:#fdf0dc}
+.stat b{color:#24312b}
+.sec{color:#4d5f57;display:flex;align-items:center;gap:6px}
+.sec::before{content:"";width:5px;height:16px;border-radius:3px;background:linear-gradient(#3a8f8a,#5a8fc0)}
+.btn{border-radius:10px;box-shadow:0 3px 8px -5px #0005}.btn.l{background:#eef3f1;box-shadow:none}
+.chip{border-radius:20px}
+input,select,textarea{border:1px solid #d6e0db;border-radius:10px;background:#fbfdfc}
+input:focus,select:focus,textarea:focus{outline:none;border-color:#3a8f8a;box-shadow:0 0 0 3px #3a8f8a22;background:#fff}
+.reply{background:#eaf5f0}
+.todo{background:#f4faf7;border-color:#e0ece6}
+.empty{background:#ffffffb3;border-color:#d6e0db}
+details#addform,.card details{scroll-margin-top:120px}
 </style>
 </head>
 <body>
