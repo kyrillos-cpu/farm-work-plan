@@ -436,7 +436,6 @@ function workView(){
       <div class="muted" style="margin-top:4px">🎯 المسؤول عن التنفيذ</div>
       <select id="w_sup">${assignees().map(u => `<option value="${escv(u.name)}">${esc(u.name)} — ${u.role === 'engineer' ? 'مهندس تنفيذي' : 'مشرف عمالة'}</option>`).join('')}${WKIND === 'تشغيل' ? '<option value="">أي مشرف</option>' : ''}</select>
       ${role === 'engineer' ? '<div class="muted">أمر التشغيل هيوصل للمدير للاعتماد الأول</div>' : ''}
-      <textarea id="w_notes" rows="3" placeholder="ملاحظة (اختياري)">${P ? esc(P.notes) : ''}</textarea>
       <button class="btn full" onclick="addWork()">إضافة</button></details>`;
   }
 
