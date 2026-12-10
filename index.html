@@ -54,6 +54,7 @@ th{color:var(--m);font-weight:600}
 .reply{background:var(--g2);border-radius:8px;padding:8px 10px;margin-top:8px;font-size:14px}
 .mini{border:0;border-radius:6px;padding:4px 9px;font:inherit;font-size:13px;color:#fff;cursor:pointer;margin:2px}.mini.l{background:#eef2ed;color:var(--t)}
 .erpb{border:1px solid #c9d3cf;background:#fff;color:#6f7d77;border-radius:7px;font-size:11px;padding:1px 6px;cursor:pointer;font-weight:700}.erpb.on{background:#2fa36b;border-color:#2fa36b;color:#fff}
+.netb{background:#fff4e0;border:1px solid #f0cf94;color:#7a4b06;border-radius:12px;padding:10px 12px;margin-bottom:10px;font-size:14px}
 .rdate{margin-top:6px;padding:5px 8px;border-radius:8px;background:#eaf3fb;color:#1f5d8f;font-size:13px}
 .todo{margin:8px 0 2px;padding:8px 10px;background:#f6faf5;border:1px solid var(--line);border-radius:10px}.todo .bar{height:6px;background:#e3ece1;border-radius:4px;overflow:hidden;margin-bottom:6px}.todo .bar i{display:block;height:100%;background:var(--ok)}.ti{padding:6px 0;border-bottom:1px dashed var(--line)}.ti:last-of-type{border-bottom:0}.ti.dn .tt{text-decoration:line-through;color:#8a958a}.cb{flex:none;width:26px;height:26px;border-radius:7px;border:2px solid #9bb39a;background:#fff;color:#fff;font-weight:700;font-size:15px;line-height:1;cursor:pointer;padding:0}.cb.on{background:var(--ok);border-color:var(--ok)}.tn{font-size:13px;color:#5b6b5a;background:#fff;border-radius:6px;padding:3px 6px;margin-top:3px;white-space:pre-wrap}
 .steps{border-inline-start:3px solid var(--g2);margin:8px 2px 0;padding-inline-start:10px}.step{padding:5px 0;border-bottom:1px dashed var(--line);font-size:14px}.step:last-child{border-bottom:0}
@@ -166,15 +167,47 @@ function dayName(d){
 }
 function toast(m){ const t = $('#toast'); t.textContent = tr(m); t.style.display = 'block'; clearTimeout(t._h); t._h = setTimeout(() => t.style.display = 'none', 2600); }
 
+class NetErr extends Error {}
 async function api(action, data){
   if (API_URL.indexOf('PASTE_') === 0) throw new Error('لسه ماحطيتش رابط الـ Apps Script في الملف');
-  const r = await fetch(API_URL, { method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body: JSON.stringify({ pin: PIN, action, data }) });
-  const j = await r.json();
+  let j;
+  try {
+    const r = await fetch(API_URL, { method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body: JSON.stringify({ pin: PIN, action, data }) });
+    j = await r.json();
+  } catch (e) { throw new NetErr('مفيش نت أو النت ضعيف'); }
   if (!j.ok) throw new Error(j.error);
   return j.data;
 }
 /* ===== الحفظ السريع: التغيير بيظهر فوراً والحفظ بيكمل في الخلفية ===== */
-let QUEUE = Promise.resolve(), INFLIGHT = 0;
+let INFLIGHT = 0, NETDOWN = false, SENDING = false;
+/* اللي اتسجل ولسه متبعتش للشيت بيفضل محفوظ على الموبايل لحد ما يتبعت — حتى لو الأبلكيشن اتقفل */
+let OUTBOX = [];
+try { OUTBOX = JSON.parse(localStorage.getItem('fwp_outbox') || '[]'); } catch (e) {}
+function saveOutbox(){ try { localStorage.setItem('fwp_outbox', JSON.stringify(OUTBOX)); } catch (e) {} INFLIGHT = OUTBOX.length; }
+INFLIGHT = OUTBOX.length;
+async function flush(){
+  if (SENDING || !OUTBOX.length || !PIN) return;
+  SENDING = true; let failed = false;
+  try {
+    while (OUTBOX.length) {
+      const it = OUTBOX[0];
+      try {
+        const d = await api(it.action, it.data);
+        OUTBOX.shift(); saveOutbox(); NETDOWN = false;
+        if (!OUTBOX.length) { S = d; saveCache(); }
+      } catch (e) {
+        if (e instanceof NetErr) { NETDOWN = true; break; }
+        OUTBOX.shift(); saveOutbox(); failed = true;
+        alert(tr('⚠ الحاجة دي متحفظتش:') + '\n' + (it.label || it.action) + '\n\n' + tr('السبب:') + ' ' + e.message);
+      }
+    }
+  } finally { SENDING = false; }
+  if (failed && !OUTBOX.length) await refresh(true);
+  softRender();
+}
+const ACTL = { addCash: 'حركة خزنة', addWork: 'أمر تشغيل', addReq: 'طلب', addBudget: 'بند بادجيت', addLeave: 'إجازة', delCash: 'مسح حركة', erpCash: 'علامة ERP' };
+setInterval(() => { if (OUTBOX.length) flush(); }, 15000);
+window.addEventListener('online', () => flush());
 function saveCache(){ try { localStorage.setItem('fwp_cache', JSON.stringify({ pin: PIN, S })); } catch (e) {} }
 function nowStr(){ const d = new Date(); return ymd(d) + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
 function localApply(a, d){
@@ -278,21 +311,17 @@ function run(action, data, msg){
   if (data && String(data.id || '').indexOf('tmp') === 0) return toast('استنى ثانية لحد ما يتحفظ');
   try { localApply(action, data); } catch (e) { return toast('⚠ ' + e.message); }
   clearDraft(action, data);
-  INFLIGHT++; render(); saveCache(); if (msg) toast(msg);
-  QUEUE = QUEUE.then(() => api(action, data)).then(d => {
-    INFLIGHT--;
-    if (INFLIGHT === 0) { S = d; saveCache(); }
-    softRender();
-  }).catch(e => {
-    INFLIGHT--; toast('⚠ متحفظش: ' + e.message);
-    if (INFLIGHT === 0) refresh(true); else softRender();
-  });
+  const label = (ACTL[action] || '') + (data && data.amount ? ' ' + num(data.amount) : '') + (data && (data.notes || data.task || data.item) ? ' — ' + String(data.notes || data.task || data.item).slice(0, 60) : '');
+  OUTBOX.push({ action, data, label, at: nowStr() }); saveOutbox();
+  render(); saveCache(); if (msg) toast(msg);
+  flush();
 }
 async function refresh(silent){
-  if (INFLIGHT) return;
+  if (OUTBOX.length) { if (!silent) toast(NETDOWN ? 'لسه مفيش نت — هيتبعت أول ما يرجع' : 'بيتبعت…'); return flush(); }
+  if (SENDING) return;
   if (!silent) toast('بيتحدث…');
-  try { const d = await api('load'); if (INFLIGHT) return; S = d; saveCache(); softRender(); if (!silent) toast('اتحدث ✔'); }
-  catch (e) { if (!silent) toast('⚠ ' + e.message); }
+  try { const d = await api('load'); if (OUTBOX.length || SENDING) return; S = d; NETDOWN = false; saveCache(); softRender(); if (!silent) toast('اتحدث ✔'); }
+  catch (e) { if (e instanceof NetErr) { NETDOWN = true; softRender(); } if (!silent) toast('⚠ ' + e.message); }
 }
 
 /* ===================== الدخول ===================== */
@@ -313,6 +342,8 @@ async function doLogin(){
   } catch (e) { toast('⚠ ' + e.message); }
 }
 function logout(){
+  if (OUTBOX.length && !confirm(tr('فيه') + ' ' + OUTBOX.length + ' ' + tr('حاجة لسه متبعتتش للشيت وهتضيع لو خرجت. تخرج برضه؟'))) return;
+  OUTBOX = []; saveOutbox();
   try { localStorage.removeItem('fwp_phone'); localStorage.removeItem('fwp_cache'); localStorage.removeItem('fwp_draft'); } catch (e) {}
   DRAFT = {};
   PIN = ''; S = null; loginView();
@@ -338,6 +369,13 @@ function typing(){
 }
 function softRender(){ if (typing()) { PENDING_RENDER = true; return; } PENDING_RENDER = false; render(true); }
 document.addEventListener('focusout', () => setTimeout(() => { if (PENDING_RENDER && !typing()) softRender(); }, 300));
+function netBanner(){
+  if (OUTBOX.length && NETDOWN) return `<div class="netb">📡 مفيش نت — <b>${OUTBOX.length}</b> حاجة متسجلة على الموبايل ولسه متبعتتش للشيت. هتتبعت لوحدها أول ما النت يرجع، حتى لو قفلت الأبلكيشن.
+    <div class="muted" style="margin-top:4px">${OUTBOX.map(o => '• ' + esc(o.label || o.action)).join('<br>')}</div>
+    <button class="btn l" style="margin-top:6px" onclick="flush()">↻ جرّب تبعت دلوقتي</button></div>`;
+  if (NETDOWN) return `<div class="netb" style="background:#eef3f6;border-color:#cfdbe3;color:#41535f">📡 مفيش نت — بتشوف آخر نسخة اتحملت</div>`;
+  return '';
+}
 function render(keep){
   const kept = {}, act = document.activeElement, actId = act && act.id && /^(INPUT|TEXTAREA)$/.test(act.tagName) ? act.id : '';
   let sel = null; try { if (actId) sel = [act.selectionStart, act.selectionEnd]; } catch (e) {}
@@ -347,12 +385,12 @@ function render(keep){
   if (TAB >= tabs.length) TAB = 0;
   const y = window.scrollY;
   $('#app').innerHTML = trHTML(`<div class="top"><header>
-      <div><b style="display:inline-flex;align-items:center;gap:6px"><img src="icon.svg?v=2" alt="" style="width:28px;height:28px;border-radius:8px;box-shadow:0 0 0 2px #ffffffb3">Farm Work Plan</b><br><small>${esc(S.me.name)}${INFLIGHT ? ' · ⏳ بيتحفظ…' : ''}</small></div>
+      <div><b style="display:inline-flex;align-items:center;gap:6px"><img src="icon.svg?v=2" alt="" style="width:28px;height:28px;border-radius:8px;box-shadow:0 0 0 2px #ffffffb3">Farm Work Plan</b><br><small>${esc(S.me.name)}${OUTBOX.length && !NETDOWN ? ' · ⏳ بيتحفظ…' : ''}</small></div>
       <div class="hbar">${S.me.role === 'manager' ? `<button class="hbtn" onclick="setLang(LANG === 'en' ? 'ar' : 'en')">${LANG === 'en' ? 'ع' : 'EN'}</button> ` : ''}<button class="hbtn" onclick="refresh()">↻ تحديث</button> <button class="hbtn" onclick="logout()">خروج</button></div>
     </header>
     ${tabs.length > 1 ? `<nav>${tabs.map((t, i) => { const n = t[2] ? t[2]() : 0;
       return `<button class="${i === TAB ? 'on' : ''}" onclick="TAB=${i};render();scrollTo(0,0)">${t[0]}${n ? `<span class="badge">${n}</span>` : ''}</button>`; }).join('')}</nav>` : ''}
-    </div><main>${tabs[TAB][1]()}</main>`);
+    </div><main>${netBanner()}${tabs[TAB][1]()}</main>`);
   Object.keys(kept).forEach(id => { const e = document.getElementById(id); if (e) e.value = kept[id]; });
   applyDraft();
   if (actId) { const e = document.getElementById(actId); if (e) { e.focus({ preventScroll: true }); try { if (sel) e.setSelectionRange(sel[0], sel[1]); } catch (x) {} } }
