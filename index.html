@@ -948,13 +948,13 @@ function cashView(){
     h += `<div class="card" style="text-align:center"><div class="muted">رصيد عهدتك</div><div style="font-size:30px;font-weight:700">${num(bal[CBOX] || 0)} <span class="muted">جنيه</span></div></div>`;
   }
   h += cashForm();
-  h += erpCard();
+  if (mgr) h += erpCard();
   const L = ledger(CBOX);
   const months = [...new Set(L.map(x => String(x.c.date).slice(0, 7)))].sort().reverse();
   if (!CMONTH || !months.includes(CMONTH)) CMONTH = months[0] || '';
   if (CBOX !== 'main' && (bal[CBOX] || 0) > 0) h += `<button class="btn l full" style="margin-bottom:10px" onclick="settleCustody('${escv(CBOX.slice(8))}', ${bal[CBOX] || 0})">🔒 تصفية العهدة — رجّع الباقي (${num(bal[CBOX])}) للخزنة الأم</button>`;
   if (!L.length) return h + `<div class="empty">مفيش حركات لسه</div>`;
-  const ML = L.filter(x => String(x.c.date).slice(0, 7) === CMONTH && !(ERPONLY && x.c.erp));
+  const ML = L.filter(x => String(x.c.date).slice(0, 7) === CMONTH && !(ERPONLY && (x.c.erp || !erpOk(x.c))));
   const inn = ML.filter(x => x.inn).reduce((a, x) => a + x.a, 0), out = ML.filter(x => !x.inn).reduce((a, x) => a + x.a, 0);
   h += `<div class="chips">${months.map(m => `<button class="chip ${CMONTH === m ? 'on' : ''}" onclick="CMONTH='${m}';render()">${monthName(m)}</button>`).join('')}</div>
     <div class="row muted" style="margin:0 2px 6px"><span>⬇ وارد ${num(inn)}</span><span>⬆ منصرف ${num(out)}</span></div>`;
@@ -963,7 +963,7 @@ function cashView(){
       return `<div class="crow"><div style="flex:1;min-width:0"><div style="white-space:pre-wrap">${cashDesc(c)}</div>
         <div class="muted">${c.date}${c.category ? ' · ' + escv(c.category) : ''}${c.notes && ['بيع', 'سلفة', 'رد سلفة', 'سلفة صادرة', 'تحصيل سلفة', 'تحويل', 'رد عهدة'].includes(c.kind) ? ' · ' + esc(c.notes) : ''}${mgr ? ' · ' + esc(c.by) : ''}</div></div>
         <div style="text-align:end;white-space:nowrap"><b style="color:${x.inn ? 'var(--ok)' : 'var(--r)'}">${x.inn ? '+' : '−'}${num(x.a)}</b><div class="muted">رصيد ${num(x.bal)}</div>
-        <div style="display:flex;gap:4px;justify-content:flex-end;align-items:center;margin-top:2px">${mgr || c.from === 'custody:' + S.me.name || c.to === 'custody:' + S.me.name ? `<button class="erpb ${c.erp ? 'on' : ''}" onclick="erpToggle('${c.id}')" title="${c.erp ? escv(c.erpAt) : ''}">${c.erp ? '✔' : '☐'} ERP</button>` : ''}
+        <div style="display:flex;gap:4px;justify-content:flex-end;align-items:center;margin-top:2px">${mgr && erpOk(c) ? `<button class="erpb ${c.erp ? 'on' : ''}" onclick="erpToggle('${c.id}')" title="${c.erp ? escv(c.erpAt) : ''}">${c.erp ? '✔' : '☐'} ERP</button>` : ''}
         ${canDel ? `<button class="x" onclick="delCash('${c.id}')">✕</button>` : ''}</div></div></div>`; }).join('')}</div>`;
   if (mgr && CBOX === 'main') h += loansCard() + custodyInfo(CMONTH) + monthReport(CMONTH);
   return h;
@@ -971,7 +971,9 @@ function cashView(){
 /* مصروفات العهد بتظهر تحت الخزنة الأم للعلم بس — اتخصمت وقت التحويل */
 /* ===== التسجيل على الـ ERP ===== */
 let ERPONLY = false;
-const notInErp = () => CASHL().filter(c => !c.erp && (S.me.role === 'manager' || c.from === 'custody:' + S.me.name || c.to === 'custody:' + S.me.name)).sort((a, b) => String(a.date).localeCompare(String(b.date)) || String(a.created).localeCompare(String(b.created)));
+// الـ ERP للخزنة الأم بس: من غير العهد والسلف ورصيد أول المدة
+const erpOk = c => !LOANK.includes(c.kind) && !['تحويل', 'رد عهدة', 'رصيد أول المدة'].includes(c.kind) && !String(c.from || '').startsWith('custody:') && !String(c.to || '').startsWith('custody:');
+const notInErp = () => CASHL().filter(c => !c.erp && erpOk(c)).sort((a, b) => String(a.date).localeCompare(String(b.date)) || String(a.created).localeCompare(String(b.created)));
 function erpCard(){
   const L = notInErp(), tot = L.reduce((a, c) => a + (Number(c.amount) || 0), 0);
   if (!L.length) return `<div class="card" style="padding:10px 12px"><div class="row"><span>🧾 ERP</span><span style="color:var(--ok);font-weight:700">✔ كل الحركات متسجلة على الـ ERP</span></div></div>`;
@@ -1000,7 +1002,7 @@ function erpExport(){
   const csv = '\uFEFF' + [H].concat(rows).map(r => r.map(q).join(',')).join('\r\n');
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
-  a.download = 'ERP-لسه-متسجلش-' + (S.me.role === 'manager' ? '' : 'عهدة-' + S.me.name + '-') + addDays(0) + '.csv';
+  a.download = 'ERP-لسه-متسجلش-' + addDays(0) + '.csv';
   document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
   toast('⬇ اتنزل الملف (' + L.length + ' حركة)');
 }
