@@ -1152,7 +1152,7 @@ let AYEAR = 'all', AVIEW = 'prod', ATRADER = '', ALOAD = false, AERR = '';
 let ANA = {}; try { ANA = JSON.parse(localStorage.getItem('fwp_ana') || '{}'); } catch (e) {}
 async function anaFetch(y, fresh){
   ALOAD = true; AERR = ''; render();
-  try { const d = await api('analytics', { year: y, fresh: fresh ? 1 : 0 }); ANA[d.year] = d; AYEAR = d.year; try { localStorage.setItem('fwp_ana', JSON.stringify(ANA)); } catch (e) {} }
+  try { const d = await api('analytics', { year: y, fresh: fresh ? 1 : 0 }); d._at = Date.now(); ANA[d.year] = d; AYEAR = d.year; try { localStorage.setItem('fwp_ana', JSON.stringify(ANA)); } catch (e) {} }
   catch (e) { AERR = e.message; }
   ALOAD = false; render();
 }
@@ -1161,7 +1161,7 @@ async function anaAll(years, fresh){
   const need = years.filter(y => fresh || !ANA[y]); if (!need.length) return;
   ALOAD = true; AERR = ''; render();
   const res = await Promise.allSettled(need.map(y => api('analytics', { year: y, fresh: fresh ? 1 : 0 })));
-  res.forEach(r => { if (r.status === 'fulfilled') ANA[r.value.year] = r.value; else AERR = r.reason.message; });
+  res.forEach(r => { if (r.status === 'fulfilled') { r.value._at = Date.now(); ANA[r.value.year] = r.value; } else AERR = r.reason.message; });
   try { localStorage.setItem('fwp_ana', JSON.stringify(ANA)); } catch (e) {}
   ALOAD = false; render();
 }
@@ -1192,9 +1192,8 @@ function anaCompare(years){
   const gl = groups.filter(g => ys.some(y => g.v[y]));
   const th = `<tr><th></th>${ys.map(y => `<th>${y}</th>`).join('')}</tr>`;
   const cell = n => `<td>${n ? num(Math.round(n)) : '-'}</td>`;
-  h += `<div class="card" style="padding:0;overflow-x:auto;margin-bottom:8px"><table class="atab">${th.replace('<th></th>', '<th>صافي البيع</th>')}${gl.map(g => `<tr><td>${esc(g.k)}</td>${ys.map(y => cell(g.v[y])).join('')}</tr>` +
-    Object.keys(g.subs).map(sn => `<tr class="asub"><td>↳ ${esc(sn)}</td>${ys.map(y => cell(g.subs[sn][y])).join('')}</tr>`).join('')).join('')}
-    <tr class="atot"><td>الإجمالي</td>${ys.map(y => cell(anaNum(val(y, NET)))).join('')}</tr></table></div>`;
+  h += `<div class="card" style="padding:0;overflow-x:auto;margin-bottom:8px"><table class="atab">${th.replace('<th></th>', '<th>صافي البيع</th>')}<tr class="atot"><td>الإجمالي</td>${ys.map(y => cell(anaNum(val(y, NET)))).join('')}</tr>${gl.map(g => `<tr><td>${esc(g.k)}</td>${ys.map(y => cell(g.v[y])).join('')}</tr>` +
+    Object.keys(g.subs).map(sn => `<tr class="asub"><td>↳ ${esc(sn)}</td>${ys.map(y => cell(g.subs[sn][y])).join('')}</tr>`).join('')).join('')}</table></div>`;
   // مؤشرات مختصرة
   const K = [['عدد النقلات', 'النقلات'], ['وزن الوكالة (كجم)', 'وزن الوكالة كجم'], ['إجمالي البيع', 'إجمالي البيع'], ['النولون', 'النولون'], ['العمولة', 'العمولة'], ['صافي سعر الكيلو', 'صافي الكيلو']];
   h += `<div class="card" style="padding:0;overflow-x:auto"><table class="atab">${th.replace('<th></th>', '<th>المؤشرات</th>')}${K.filter(([k]) => ys.some(y => val(y, k))).map(([k, lb]) => `<tr><td>${lb}</td>${ys.map(y => `<td>${esc((val(y, k) || '-').replace(/\s*ج\.م/, ''))}</td>`).join('')}</tr>`).join('')}</table></div>`;
@@ -1207,13 +1206,15 @@ function anaView(){
   if (!AYEAR) AYEAR = 'all';
   const ALL = AYEAR === 'all';
   const a = ALL ? null : ANA[AYEAR];
-  if (ALL && !ALOAD && !AERR && years.some(y => !ANA[y])) setTimeout(() => anaAll(years), 0);
-  if (!ALL && !a && !ALOAD && !AERR && AYEAR) setTimeout(() => anaFetch(AYEAR), 0);
+  // أي نسخة عدّى عليها أكتر من دقيقة بتتجاب من الشيت تاني على طول (وانت شايف القديمة لحد ما توصل)
+  const stale = y => !ANA[y] || Date.now() - (ANA[y]._at || 0) > 60000;
+  if (ALL && !ALOAD && !AERR && years.some(stale)) setTimeout(() => anaAll(years.filter(stale), true), 0);
+  if (!ALL && !ALOAD && !AERR && AYEAR && stale(AYEAR)) setTimeout(() => anaFetch(AYEAR, true), 0);
   let h = `<div class="sh-head"><div class="row" style="flex-wrap:nowrap"><b style="font-size:17px">📊 التحليلات</b>
     <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end"><button class="sh-y ${ALL ? 'on' : ''}" onclick="AYEAR='all';render()">📊 مقارنة</button>${years.map(y => `<button class="sh-y ${AYEAR === y ? 'on' : ''}" onclick="AYEAR='${y}';ATRADER='';${ANA[y] ? 'render()' : `anaFetch('${y}')`}">موسم ${y}</button>`).join('')}</div></div>
     ${ALL ? `<div class="chips" style="margin:10px 0 0;align-items:center"><span style="flex:1;font-size:13px;opacity:.85">مقارنة إجمالي كل السنين — دوس على أي سنة تفتح تفاصيلها</span><button class="sh-y" onclick="anaAll(${escv(JSON.stringify(years))}, true)">↻</button></div></div>` : `<div class="chips" style="margin:10px 0 0"><button class="sh-y ${AVIEW === 'prod' ? 'on' : ''}" onclick="AVIEW='prod';render()">🌾 تفاصيل الإنتاج</button><button class="sh-y ${AVIEW === 'trd' ? 'on' : ''}" onclick="AVIEW='trd';render()">🤝 التجار</button>
     <button class="sh-y" onclick="anaFetch(AYEAR, true)">↻</button></div></div>`}`;
-  if (ALOAD) h += `<div class="card muted">⏳ بيحمّل التحليلات من شيت المبيعات…</div>`;
+  if (ALOAD) h += `<div class="card muted" style="padding:7px 12px">⏳ بيحدّث من شيت المبيعات…</div>`;
   if (AERR) h += `<div class="card warn">⚠ ${esc(AERR)}${a ? ' — بتشوف آخر نسخة اتحملت' : ''}</div>`;
   if (ALL) return h + anaCompare(years);
   if (!a) return h;
@@ -1223,7 +1224,7 @@ function anaView(){
     const hd = p.head;
     const big = i => hd.indexOf(i);
     const iNet = big('صافي البيع');
-    p.rows.forEach(r => {
+    p.rows.slice().sort((x, y) => (y[0] === 'الإجمالي') - (x[0] === 'الإجمالي')).forEach(r => {
       const tot = r[0] === 'الإجمالي', has = r.slice(1).some(anaVal);
       if (!has && !tot) return;
       h += `<div class="card ana ${tot ? 'tot' : ''}"><div class="row"><b style="font-size:16px">${tot ? '🧮 ' : ''}${esc(r[0])}</b>${iNet >= 0 ? `<b class="anet">${esc(anaVal(r[iNet]) || '-')}</b>` : ''}</div>
