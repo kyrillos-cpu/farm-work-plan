@@ -56,6 +56,16 @@ th{color:var(--m);font-weight:600}
 .erpb{border:1px solid #c9d3cf;background:#fff;color:#6f7d77;border-radius:7px;font-size:11px;padding:1px 6px;cursor:pointer;font-weight:700}.erpb.on{background:#2fa36b;border-color:#2fa36b;color:#fff}
 .netb{background:#fff4e0;border:1px solid #f0cf94;color:#7a4b06;border-radius:12px;padding:10px 12px;margin-bottom:10px;font-size:14px}
 .fl{display:block;margin:0}.fl>span{display:block;font-size:12px;color:var(--m);margin:6px 2px 2px}.fl input,.fl select{margin-top:0}
+.sh-head{background:linear-gradient(120deg,#244e6b,#2f5f8f);color:#fff;border-radius:16px;padding:12px 14px;margin-bottom:10px}
+.sh-y{border:0;border-radius:20px;padding:5px 11px;background:#ffffff26;color:#fff;font:600 12px inherit;font-family:inherit;cursor:pointer}.sh-y.on{background:#fff;color:#244e6b;font-weight:700}
+.sh-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}.sh-stats>div{background:#ffffff1f;border-radius:12px;padding:7px;text-align:center}.sh-stats b{display:block;font-size:18px}.sh-stats span{font-size:11px;opacity:.85}
+.sh-form{display:flex;flex-direction:column;gap:8px}.sg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.sf{display:flex;flex-direction:column;margin:0;min-width:0}.sf>span{font-size:11px;color:var(--m);margin:0 2px 2px}.sf input,.sf select{margin:0;min-width:0}
+.sh-inv{border-top:1px dashed var(--line);padding-top:8px;font-size:13px;font-weight:700;color:#975e15}.sh-inv small{font-weight:400;color:var(--m)}
+.sg4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.si{margin:0;min-width:0;border:1px dashed #e3c99a!important;background:#fffaf0!important;font-size:13px;padding:8px 6px}
+.sh-prev{font-size:13px;background:#eaf5f0;border-radius:10px;padding:8px 10px}
+.srow{display:flex;gap:8px;align-items:center;background:#fff;border-radius:14px;padding:10px 12px;margin-bottom:8px;box-shadow:0 4px 14px -12px #1f3a2f66;cursor:pointer}.srow.pend{border-inline-start:5px solid var(--o)}
+.st{font-weight:700;font-size:14px}.sm{font-size:12px;color:var(--m)}.snet{color:#2a8a5c;font-size:15px;white-space:nowrap}
+.scta{border:0;border-radius:10px;background:#fdf0dc;color:#975e15;font:700 12px inherit;font-family:inherit;padding:8px 10px;white-space:nowrap;cursor:pointer}
 .rdate{margin-top:6px;padding:5px 8px;border-radius:8px;background:#eaf3fb;color:#1f5d8f;font-size:13px}
 .todo{margin:8px 0 2px;padding:8px 10px;background:#f6faf5;border:1px solid var(--line);border-radius:10px}.todo .bar{height:6px;background:#e3ece1;border-radius:4px;overflow:hidden;margin-bottom:6px}.todo .bar i{display:block;height:100%;background:var(--ok)}.ti{padding:6px 0;border-bottom:1px dashed var(--line)}.ti:last-of-type{border-bottom:0}.ti.dn .tt{text-decoration:line-through;color:#8a958a}.cb{flex:none;width:26px;height:26px;border-radius:7px;border:2px solid #9bb39a;background:#fff;color:#fff;font-weight:700;font-size:15px;line-height:1;cursor:pointer;padding:0}.cb.on{background:var(--ok);border-color:var(--ok)}.tn{font-size:13px;color:#5b6b5a;background:#fff;border-radius:6px;padding:3px 6px;margin-top:3px;white-space:pre-wrap}
 .steps{border-inline-start:3px solid var(--g2);margin:8px 2px 0;padding-inline-start:10px}.step{padding:5px 0;border-bottom:1px dashed var(--line);font-size:14px}.step:last-child{border-bottom:0}
@@ -1044,53 +1054,60 @@ function salePreview(){
 function salesPanel(){
   const sl = SL();
   if (!sl) return `<div class="card muted">⏳ المبيعات بتتحمل… دوس ↻ تحديث لو اتأخرت</div>`;
-  const years = sl.years || [];
-  const ychips = years.length > 1 ? `<div class="chips">${years.map(y => `<button class="chip ${String(sl.year) === y ? 'on' : ''}" onclick="pickYear('${y}')">📅 ${tr('موسم')} ${y}</button>`).join('')}</div>` : '';
-  if (sl.loading) return ychips + `<div class="card muted">⏳ بيحمّل موسم ${esc(sl.year)}…</div>`;
-  if (sl.error) return ychips + `<div class="card warn">⚠ مش قادر أوصل لشيت المبيعات: ${esc(sl.error)}</div>`;
+  const years = sl.years || [], mgr = S.me.role === 'manager';
+  const done = (sl.rows || []).filter(saleDone), pend = (sl.rows || []).filter(r => !saleDone(r)).sort((a, b) => String(a.date).localeCompare(String(b.date)));
+  const tot = done.reduce((a, r) => a + (Number(saleCalc(r).net) || 0), 0);
+  let h = `<div class="sh-head"><div class="row" style="flex-wrap:nowrap"><b style="font-size:17px">💰 المبيعات</b>
+    <div style="display:flex;gap:6px">${years.map(y => `<button class="sh-y ${String(sl.year) === y ? 'on' : ''}" onclick="pickYear('${y}')">موسم ${y}</button>`).join('')}</div></div>
+    <div class="sh-stats"><div><b>${num((sl.rows || []).length)}</b><span>نقلة</span></div><div><b>${num(pend.length)}</b><span>مستنية فاتورة</span></div><div><b>${shortNum(tot)}</b><span>صافي</span></div></div></div>`;
+  if (sl.loading) return h + `<div class="card muted">⏳ بيحمّل موسم ${esc(sl.year)}…</div>`;
+  if (sl.error) return h + `<div class="card warn">⚠ مش قادر أوصل لشيت المبيعات: ${esc(sl.error)}</div>`;
   const ed = SEDIT ? sl.rows.find(r => r.id === SEDIT) : null;
   if (SEDIT && !ed) SEDIT = '';
   if (!SCROP || !sl.crops.some(c => c.tab === SCROP)) SCROP = (sl.crops[0] || {}).tab || '';
   const v = ed || {}, crop = ed ? ed.tab : SCROP;
-  const f = (id, k, ph, t) => `<label class="fl"><span>${ph}</span><input id="${id}" ${t || 'type="number" inputmode="decimal"'} value="${escv(v[k] === undefined ? '' : v[k])}" oninput="salePreview()"></label>`;
-  let h = ychips + `<div class="card" style="border-inline-start:5px solid ${ed ? 'var(--o)' : 'var(--ok)'}">
-    <div class="row"><h3 style="margin:0">${ed ? '✏️ تعديل نقلة' : '🚚 نقلة جديدة'}</h3><span class="muted">${tr('موسم')} ${esc(sl.year)}</span></div>
-    <label class="fl"><span>المحصول</span><select id="s_crop" ${ed ? 'disabled' : ''} onchange="SCROP=this.value">${sl.crops.map(c => `<option value="${escv(c.tab)}" ${c.tab === crop ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label>
-    <div class="grid2"><label class="fl"><span>التاريخ</span><input id="s_date" type="date" value="${escv(v.date || addDays(0))}" onchange="salePreview()"></label>
-    <label class="fl"><span>التاجر</span><input id="s_trader" list="s_tl" value="${escv(v.trader || '')}" placeholder="اسم التاجر"></label></div>
-    <div class="sec" style="margin:8px 0 2px">🚚 يوم ما العربية تطلع</div>
-    <div class="grid2">${f('s_units', 'units', 'عدد الوحدات')}${f('s_farm', 'farmW', 'وزن المزرعة (كجم)')}</div>
-    <div class="sec" style="margin:8px 0 2px">🧾 لما الفاتورة توصل</div>
-    <div class="grid2">${f('s_agg', 'aggW', 'وزن الوكالة (كجم)')}${f('s_price', 'price', 'سعر البيع (ج/كجم)')}</div>
-    <div class="grid2">${f('s_freight', 'freight', 'النولون')}${f('s_comm', 'comm', 'العمولة')}</div>
-    <label class="fl"><span>ملاحظات</span><input id="s_notes" value="${escv(v.notes || '')}"></label>
-    <div id="s_prev" class="reply" style="margin-top:8px"></div>
+  const fl = (id, k, ph, t) => `<label class="sf"><span>${ph}</span><input id="${id}" ${t || 'type="number" inputmode="decimal"'} value="${escv(v[k] === undefined ? '' : v[k])}" oninput="salePreview()"></label>`;
+  const iv = (id, k, ph) => `<input id="${id}" class="si" type="number" inputmode="decimal" placeholder="${ph}" value="${escv(v[k] === undefined ? '' : v[k])}" oninput="salePreview()">`;
+  h += `<div class="card sh-form" style="${ed ? 'border:2px solid var(--o)' : ''}">
+    <div class="row"><b style="font-size:15px">${ed ? '✏️ تعديل نقلة' : '🚚 نقلة جديدة'}</b>${ed ? `<button class="mini l" onclick="SEDIT='';render()">إلغاء</button>` : ''}</div>
+    <div class="sg">
+      <label class="sf"><span>المحصول</span><select id="s_crop" ${ed ? 'disabled' : ''} onchange="SCROP=this.value">${sl.crops.map(c => `<option value="${escv(c.tab)}" ${c.tab === crop ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label>
+      <label class="sf"><span>التاريخ</span><input id="s_date" type="date" value="${escv(v.date || addDays(0))}" onchange="salePreview()"></label>
+      <label class="sf"><span>التاجر</span><input id="s_trader" list="s_tl" value="${escv(v.trader || '')}" placeholder="اسم التاجر"></label>
+      ${fl('s_units', 'units', 'عدد الوحدات')}
+      ${fl('s_farm', 'farmW', 'وزن المزرعة (كجم)')}
+      ${fl('s_notes', 'notes', 'ملاحظات', 'type="text"')}
+    </div>
+    <div class="sh-inv">🧾 الفاتورة <small>(تكمّلها لما توصل)</small></div>
+    <div class="sg4">${iv('s_agg', 'aggW', 'الوكالة كجم')}${iv('s_price', 'price', 'السعر')}${iv('s_freight', 'freight', 'نولون')}${iv('s_comm', 'comm', 'عمولة')}</div>
+    <div id="s_prev" class="sh-prev"></div>
     <datalist id="s_tl">${(sl.traders || []).map(t => `<option value="${escv(t)}">`).join('')}</datalist>
-    <div class="btns"><button class="btn" onclick="saveSale()">${ed ? 'حفظ التعديل' : 'حفظ'}</button>
-    ${ed ? `<button class="btn l" onclick="SEDIT='';render()">إلغاء</button>${S.me.role === 'manager' ? `<button class="btn r" onclick="delSale('${escv(ed.id)}')">مسح النقلة</button>` : ''}` : ''}</div>
-    ${S.me.role !== 'manager' ? `<div class="muted" style="margin-top:6px">💰 صافي الفاتورة بيدخل الخزنة الأم عند المدير، مش عهدتك</div>` : ''}</div>`;
+    <button class="btn full" style="height:46px;font-size:15px" onclick="saveSale()">${ed ? 'حفظ التعديل' : 'حفظ النقلة'}</button>
+    ${ed && mgr ? `<button class="btn r full" style="margin-top:6px" onclick="delSale('${escv(ed.id)}')">مسح النقلة</button>` : ''}
+    ${!mgr ? `<div class="muted" style="margin-top:6px">💰 صافي الفاتورة بيدخل الخزنة الأم عند المدير، مش عهدتك</div>` : ''}</div>`;
   setTimeout(salePreview, 0);
-  const pend = sl.rows.filter(r => !saleDone(r)).sort((a, b) => String(a.date).localeCompare(String(b.date)));
-  if (pend.length) h += `<div class="sec" style="color:var(--o)">⏳ نقلات مستنية الفاتورة (${pend.length})</div>` + pend.map(saleCard).join('');
-  const done = sl.rows.filter(saleDone);
-  const tot = done.reduce((a, r) => a + (Number(saleCalc(r).net) || 0), 0);
-  h += `<div class="sec">✔ مكتملة (${done.length}) · صافي ${num(tot)}</div>`;
-  const used = [...new Set(sl.rows.map(r => r.tab))];
-  if (used.length > 1) h += `<div class="chips"><button class="chip ${!SFILTER ? 'on' : ''}" onclick="SFILTER='';render()">الكل</button>${used.map(t => `<button class="chip ${SFILTER === t ? 'on' : ''}" onclick="SFILTER='${escv(t)}';render()">${esc(cropName(t))}</button>`).join('')}</div>`;
+  if (pend.length) h += `<div class="sec" style="color:#975e15">⏳ مستنية الفاتورة (${pend.length})</div>` + pend.map(saleCard).join('');
+  h += `<div class="sec" style="color:#2a6b53">✔ مكتملة (${done.length})</div>`;
+  const used = [...new Set(done.map(r => r.tab))];
+  if (used.length > 1) h += `<div class="chips">${['', ...used].map(t => `<button class="chip ${SFILTER === t ? 'on' : ''}" onclick="SFILTER='${escv(t)}';render()">${t ? esc(cropName(t)) : 'الكل'}</button>`).join('')}</div>`;
   const list = done.filter(r => !SFILTER || r.tab === SFILTER).sort((a, b) => String(b.date).localeCompare(String(a.date)) || b.row - a.row);
-  h += list.length ? list.slice(0, 60).map(saleCard).join('') : `<div class="empty">مفيش نقلات مكتملة لسه</div>`;
+  h += list.length ? list.slice(0, 80).map(saleCard).join('') : `<div class="empty">مفيش نقلات مكتملة لسه</div>`;
   return h;
 }
+const shortNum = n => Math.abs(n) >= 1e6 ? (Math.round(n / 1e4) / 100) + 'M' : Math.abs(n) >= 1e4 ? Math.round(n / 1e3) + 'K' : num(n);
+const dm = d => { const p = String(d || '').split('-'); return p.length === 3 ? p[2] + '/' + p[1] : esc(d); };
 function saleCard(r){
-  const c = saleCalc(r), miss = saleMissing(r);
-  return `<div class="card" style="padding:10px 12px;${saleDone(r) ? '' : 'border-inline-start:5px solid var(--o)'}">
-    <div class="row"><b>${esc(cropName(r.tab))}</b><span class="muted">${esc(r.date)}</span></div>
-    <div>${esc(r.trader)}${nz(r.units) !== '' ? ' · ' + num(r.units) + ' وحدة' : ''}${nz(r.farmW) !== '' ? ' · ' + num(r.farmW) + ' كجم مزرعة' : ''}${nz(r.aggW) !== '' ? ' · ' + num(r.aggW) + ' كجم وكالة' : ''}</div>
-    ${saleDone(r) ? `<div class="row" style="margin-top:4px"><span class="muted">${num(r.price)} ج/كجم · نولون ${num(r.freight || 0)} · عمولة ${num(r.comm || 0)}</span><b style="color:${saleOld(r) ? 'var(--m)' : 'var(--ok)'}">${num(c.net)}</b></div>${saleOld(r) ? `<div class="muted">📁 قديمة — فلوسها في الخزنة من الأول</div>` : ''}`
-      : `<div class="muted" style="color:var(--o)">ناقص: ${miss.map(esc).join('، ')}</div>`}
-    ${r.notes ? `<div class="muted">📝 ${esc(r.notes)}</div>` : ''}
-    ${r.by && r.by !== S.me.name ? `<div class="muted">✍ سجّلها ${esc(r.by)}</div>` : ''}
-    <div class="btns"><button class="btn ${saleDone(r) ? 'l' : ''}" onclick="editSale('${escv(r.id)}')">${saleDone(r) ? '✏️ تعديل' : '🧾 كمّل الفاتورة'}</button></div></div>`;
+  const c = saleCalc(r), ok = saleDone(r), old = saleOld(r);
+  const meta = ok ? `${dm(r.date)} · ${num(r.price)} ج/كجم · نولون ${num(r.freight || 0)} · عمولة ${num(r.comm || 0)}`
+    : `${dm(r.date)}${nz(r.units) !== '' ? ' · ' + num(r.units) + ' وحدة' : ''}${nz(r.farmW) !== '' ? ' · ' + num(r.farmW) + ' كجم' : ''}`;
+  return `<div class="srow ${ok ? '' : 'pend'}" onclick="editSale('${escv(r.id)}')">
+    <div style="min-width:0;flex:1"><div class="st">${esc(cropName(r.tab))} · ${esc(r.trader)}</div>
+      <div class="sm">${meta}</div>
+      ${!ok ? `<div class="sm" style="color:#975e15">ناقص: ${saleMissing(r).map(esc).join('، ')}</div>` : ''}
+      ${old ? `<div class="sm">📁 قديمة — فلوسها في الخزنة من الأول</div>` : ''}
+      ${r.by && r.by !== S.me.name ? `<div class="sm">✍ سجّلها ${esc(r.by)}</div>` : ''}
+      ${r.notes ? `<div class="sm">📝 ${esc(r.notes)}</div>` : ''}</div>
+    ${ok ? `<b class="snet" style="${old ? 'color:var(--m)' : ''}">${num(c.net)}</b>` : `<button class="scta">🧾 كمّل</button>`}</div>`;
 }
 function editSale(id){
   const r = SL().rows.find(x => x.id === id); if (!r) return;
