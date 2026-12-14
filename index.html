@@ -128,8 +128,8 @@ details#addform,.card details{scroll-margin-top:120px}
 .atab{width:100%;border-collapse:collapse;font-size:12.5px;white-space:nowrap}.atab th,.atab td{padding:4px 8px;line-height:1.5;border-bottom:1px solid var(--line);text-align:center}.atab th{background:var(--g2);color:var(--g);font-weight:800}.atab td:first-child{text-align:start;font-weight:700;position:sticky;inset-inline-start:0;background:#fff}
 .atab tr.asub td{font-size:11.5px;color:var(--m);font-weight:400!important;padding-top:1px;padding-bottom:1px}.atab tr.atot td{font-weight:800;background:var(--g2)!important;color:var(--g)}.acards{display:flex;gap:6px;margin-bottom:8px}.acard{flex:1;background:#fff;border:1px solid var(--line);border-radius:12px;padding:7px 8px;text-align:center;cursor:pointer}.acard span{display:block;font-size:12px;color:var(--m)}.acard b{display:block;font-size:15px;color:var(--g)}.acard small{font-size:11.5px;color:var(--m)}.acard i{font-style:normal;font-weight:700}
 .clsb{border:1px solid var(--line);background:#fff;border-radius:8px;font:inherit;font-size:11.5px;padding:1px 7px;cursor:pointer;color:var(--m)}.clsb.on{background:#efe8fa;border-color:#c9b6ea;color:#6b4fa3;font-weight:700}
-.cstats{gap:4px;margin-bottom:5px}.cstats .stat{padding:4px 2px;font-size:10.5px;border-radius:10px;line-height:1.35}.cstats .stat b{font-size:14px}
-.cchips{gap:4px;margin-bottom:5px}.cchips .chip{padding:1.5px 9px;font-size:11.5px}
+.cstats{gap:5px;margin-bottom:6px}.cstats .stat{padding:5px 3px;font-size:11px;border-radius:11px;line-height:1.4}.cstats .stat b{font-size:15px}
+.cchips{gap:4px;margin-bottom:6px}.cchips .chip{padding:2px 10px;font-size:12px}
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link id="cairo-font" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap">
@@ -1033,7 +1033,7 @@ function cashView(){
       <div class="chips cchips"><button class="chip ${CBOX === 'main' ? 'on' : ''}" onclick="CBOX='main';render()">🏦 الخزنة الأم</button>
       ${hs.map(n => `<button class="chip ${CBOX === 'custody:' + n ? 'on' : ''}" onclick="CBOX='custody:${escv(n)}';render()">💼 ${esc(n)}: ${num(bal['custody:' + n] || 0)}</button>`).join('')}</div>`;
   } else {
-    h += `<div class="card" style="text-align:center;padding:5px 10px"><span class="muted" style="font-size:11.5px">رصيد عهدتك</span> <b style="font-size:17.5px">${num(bal[CBOX] || 0)}</b> <span class="muted" style="font-size:12px">جنيه</span></div>`;
+    h += `<div class="card" style="text-align:center;padding:6px 10px"><span class="muted" style="font-size:12px">رصيد عهدتك</span> <b style="font-size:19px">${num(bal[CBOX] || 0)}</b> <span class="muted" style="font-size:12px">جنيه</span></div>`;
   }
   h += cashForm();
   if (mgr) h += erpCard() + (CBOX === 'main' ? assetsCard() + loansCard() : '');
