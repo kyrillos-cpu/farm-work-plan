@@ -173,7 +173,7 @@ async function api(action, data){
   if (API_URL.indexOf('PASTE_') === 0) throw new Error('لسه ماحطيتش رابط الـ Apps Script في الملف');
   let j;
   try {
-    const r = await fetch(API_URL, { method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body: JSON.stringify({ pin: PIN, action, data }) });
+    const r = await fetch(API_URL, { method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body: JSON.stringify({ pin: PIN, action, data, sy: SYEAR }) });
     j = await r.json();
   } catch (e) { throw new NetErr('مفيش نت أو النت ضعيف'); }
   if (!j.ok) throw new Error(j.error);
@@ -1021,6 +1021,9 @@ function cashView(){
 /* ===== المبيعات (شيت منفصل لكل سنة) ===== */
 const SALE_IDS = ['s_date', 's_trader', 's_units', 's_farm', 's_agg', 's_price', 's_freight', 's_comm', 's_notes'];
 let SEDIT = '', SCROP = '', SFILTER = '';
+let SYEAR = ''; try { SYEAR = localStorage.getItem('fwp_syear') || ''; } catch (e) {}
+function pickYear(y){ SYEAR = y; try { localStorage.setItem('fwp_syear', y); } catch (e) {} SEDIT = ''; SFILTER = ''; SCROP = ''; if (S.sales) S.sales = Object.assign({}, S.sales, { rows: [], crops: [], year: y, loading: true }); render(); refresh(true); }
+const saleOld = r => { const c = (SL() || {}).noCashBefore; return !!(c && r.date && String(r.date) < c); };
 const SL = () => (S && S.sales) || null;
 const nz = v => v === '' || v === null || v === undefined || isNaN(Number(v)) ? '' : Number(v);
 function saleCalc(r){
@@ -1033,24 +1036,27 @@ const saleMissing = r => [nz(r.aggW) === '' ? 'وزن الوكالة' : '', nz(r
 const saleDone = r => nz(r.aggW) !== '' && nz(r.price) !== '';
 const cropName = tab => { const c = (SL().crops || []).find(x => x.tab === tab); return c ? c.name : tab; };
 function salePreview(){
-  const r = { aggW: val('s_agg'), price: val('s_price'), freight: val('s_freight'), comm: val('s_comm') }, c = saleCalc(r), e = document.getElementById('s_prev');
+  const r = { aggW: val('s_agg'), price: val('s_price'), freight: val('s_freight'), comm: val('s_comm'), date: val('s_date') }, c = saleCalc(r), e = document.getElementById('s_prev');
   if (!e) return;
-  e.innerHTML = c.net === null ? tr('⏳ لسه — الفلوس بتدخل الخزنة لما تكتب وزن الوكالة وسعر البيع')
+  e.innerHTML = saleOld(r) ? `📁 ${tr('نقلة قديمة — فلوسها متسجلة في الخزنة من الأول، فمش هتتضاف تاني')}${c.net !== null ? ' · ' + tr('الصافي') + ' ' + num(c.net) : ''}` : c.net === null ? tr('⏳ لسه — الفلوس بتدخل الخزنة لما تكتب وزن الوكالة وسعر البيع')
     : `${tr('إجمالي البيع')} <b>${num(c.gross)}</b> − ${tr('النولون والعمولة')} = ${tr('صافي يدخل الخزنة')} <b style="color:var(--ok);font-size:17px">${num(c.net)}</b>`;
 }
 function salesPanel(){
   const sl = SL();
   if (!sl) return `<div class="card muted">⏳ المبيعات بتتحمل… دوس ↻ تحديث لو اتأخرت</div>`;
-  if (sl.error) return `<div class="card warn">⚠ مش قادر أوصل لشيت المبيعات: ${esc(sl.error)}</div>`;
+  const years = sl.years || [];
+  const ychips = years.length > 1 ? `<div class="chips">${years.map(y => `<button class="chip ${String(sl.year) === y ? 'on' : ''}" onclick="pickYear('${y}')">📅 ${tr('موسم')} ${y}</button>`).join('')}</div>` : '';
+  if (sl.loading) return ychips + `<div class="card muted">⏳ بيحمّل موسم ${esc(sl.year)}…</div>`;
+  if (sl.error) return ychips + `<div class="card warn">⚠ مش قادر أوصل لشيت المبيعات: ${esc(sl.error)}</div>`;
   const ed = SEDIT ? sl.rows.find(r => r.id === SEDIT) : null;
   if (SEDIT && !ed) SEDIT = '';
   if (!SCROP || !sl.crops.some(c => c.tab === SCROP)) SCROP = (sl.crops[0] || {}).tab || '';
   const v = ed || {}, crop = ed ? ed.tab : SCROP;
   const f = (id, k, ph, t) => `<label class="fl"><span>${ph}</span><input id="${id}" ${t || 'type="number" inputmode="decimal"'} value="${escv(v[k] === undefined ? '' : v[k])}" oninput="salePreview()"></label>`;
-  let h = `<div class="card" style="border-inline-start:5px solid ${ed ? 'var(--o)' : 'var(--ok)'}">
+  let h = ychips + `<div class="card" style="border-inline-start:5px solid ${ed ? 'var(--o)' : 'var(--ok)'}">
     <div class="row"><h3 style="margin:0">${ed ? '✏️ تعديل نقلة' : '🚚 نقلة جديدة'}</h3><span class="muted">${tr('موسم')} ${esc(sl.year)}</span></div>
     <label class="fl"><span>المحصول</span><select id="s_crop" ${ed ? 'disabled' : ''} onchange="SCROP=this.value">${sl.crops.map(c => `<option value="${escv(c.tab)}" ${c.tab === crop ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label>
-    <div class="grid2"><label class="fl"><span>التاريخ</span><input id="s_date" type="date" value="${escv(v.date || addDays(0))}"></label>
+    <div class="grid2"><label class="fl"><span>التاريخ</span><input id="s_date" type="date" value="${escv(v.date || addDays(0))}" onchange="salePreview()"></label>
     <label class="fl"><span>التاجر</span><input id="s_trader" list="s_tl" value="${escv(v.trader || '')}" placeholder="اسم التاجر"></label></div>
     <div class="sec" style="margin:8px 0 2px">🚚 يوم ما العربية تطلع</div>
     <div class="grid2">${f('s_units', 'units', 'عدد الوحدات')}${f('s_farm', 'farmW', 'وزن المزرعة (كجم)')}</div>
@@ -1079,7 +1085,7 @@ function saleCard(r){
   return `<div class="card" style="padding:10px 12px;${saleDone(r) ? '' : 'border-inline-start:5px solid var(--o)'}">
     <div class="row"><b>${esc(cropName(r.tab))}</b><span class="muted">${esc(r.date)}</span></div>
     <div>${esc(r.trader)}${nz(r.units) !== '' ? ' · ' + num(r.units) + ' وحدة' : ''}${nz(r.farmW) !== '' ? ' · ' + num(r.farmW) + ' كجم مزرعة' : ''}${nz(r.aggW) !== '' ? ' · ' + num(r.aggW) + ' كجم وكالة' : ''}</div>
-    ${saleDone(r) ? `<div class="row" style="margin-top:4px"><span class="muted">${num(r.price)} ج/كجم · نولون ${num(r.freight || 0)} · عمولة ${num(r.comm || 0)}</span><b style="color:var(--ok)">${num(c.net)}</b></div>`
+    ${saleDone(r) ? `<div class="row" style="margin-top:4px"><span class="muted">${num(r.price)} ج/كجم · نولون ${num(r.freight || 0)} · عمولة ${num(r.comm || 0)}</span><b style="color:${saleOld(r) ? 'var(--m)' : 'var(--ok)'}">${num(c.net)}</b></div>${saleOld(r) ? `<div class="muted">📁 قديمة — فلوسها في الخزنة من الأول</div>` : ''}`
       : `<div class="muted" style="color:var(--o)">ناقص: ${miss.map(esc).join('، ')}</div>`}
     ${r.notes ? `<div class="muted">📝 ${esc(r.notes)}</div>` : ''}
     <div class="btns"><button class="btn ${saleDone(r) ? 'l' : ''}" onclick="editSale('${escv(r.id)}')">${saleDone(r) ? '✏️ تعديل' : '🧾 كمّل الفاتورة'}</button></div></div>`;
@@ -1100,7 +1106,7 @@ function saveSale(){
   const c = saleCalc(d);
   if (c.net !== null && c.net < 0) return toast('الصافي بالسالب — راجع الأرقام');
   SEDIT = '';
-  run('saveSale', Object.assign(d, { label: cropName(d.tab) + ' — ' + d.trader }), c.net === null ? 'اتحفظت ✔ — مستنية الفاتورة' : 'اتحفظت ✔ — ' + num(c.net) + ' دخلوا الخزنة');
+  run('saveSale', Object.assign(d, { label: cropName(d.tab) + ' — ' + d.trader }), saleOld(d) ? 'اتحفظت ✔' : c.net === null ? 'اتحفظت ✔ — مستنية الفاتورة' : 'اتحفظت ✔ — ' + num(c.net) + ' دخلوا الخزنة');
 }
 function delSale(id){
   const r = SL().rows.find(x => x.id === id); if (!r || !r.row) return;
