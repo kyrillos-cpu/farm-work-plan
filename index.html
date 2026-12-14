@@ -1207,7 +1207,9 @@ function anaCompare(years){
   ys.forEach(y => { const i = col(y, NET); ANA[y].production.rows.forEach(r => { if (!r[0] || r[0] === 'الإجمالي') return; const v = anaNum(r[i]); const [k, sub] = anaCanon(r[0]);
     const g = gmap[k] || (gmap[k] = { k, v: {}, subs: {} }); if (!groups.includes(g)) groups.push(g);
     g.v[y] = (g.v[y] || 0) + v; if (sub) { (g.subs[sub] = g.subs[sub] || {})[y] = v; } }); });
-  const gl = groups.filter(g => ys.some(y => g.v[y]));
+  // الخيار (الشتوي ثم الصيفي) أول حاجة، وبعده باقي المحاصيل بترتيبها
+  const FIRST = ['الخيار الشتوي', 'الخيار الصيفي'], rk = g => { const i = FIRST.indexOf(g.k); return i < 0 ? 99 : i; };
+  const gl = groups.filter(g => ys.some(y => g.v[y])).map((g, i) => [g, i]).sort((x, y) => rk(x[0]) - rk(y[0]) || x[1] - y[1]).map(x => x[0]);
   const th = `<tr><th></th>${ys.map(y => `<th>${y}</th>`).join('')}</tr>`;
   const cell = n => `<td>${n ? num(Math.round(n)) : '-'}</td>`;
   h += `<div class="card" style="padding:0;overflow-x:auto;margin-bottom:8px"><table class="atab">${th.replace('<th></th>', '<th>صافي البيع</th>')}<tr class="atot"><td>الإجمالي</td>${ys.map(y => cell(anaNum(val(y, NET)))).join('')}</tr>${gl.map(g => `<tr><td>${esc(g.k)}</td>${ys.map(y => cell(g.v[y])).join('')}</tr>` +
