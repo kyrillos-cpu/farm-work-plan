@@ -186,12 +186,13 @@ function dayName(d){
 function toast(m){ const t = $('#toast'); t.textContent = tr(m); t.style.display = 'block'; clearTimeout(t._h); t._h = setTimeout(() => t.style.display = 'none', 2600); }
 
 class NetErr extends Error {}
-async function api(action, data){
+async function api(action, data, rid){
   if (API_URL.indexOf('PASTE_') === 0) throw new Error('لسه ماحطيتش رابط الـ Apps Script في الملف');
   let j;
   try {
-    const r = await fetch(API_URL, { method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body: JSON.stringify({ pin: PIN, action, data, sy: SYEAR }) });
-    j = await r.json();
+    const ac = new AbortController(), to = setTimeout(() => ac.abort(), 45000);
+    const r = await fetch(API_URL, { method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body: JSON.stringify({ pin: PIN, action, data, sy: SYEAR, rid }), signal: ac.signal });
+    j = await r.json(); clearTimeout(to);
   } catch (e) { throw new NetErr('مفيش نت أو النت ضعيف'); }
   if (!j.ok) throw new Error(j.error);
   return j.data;
@@ -210,7 +211,7 @@ async function flush(){
     while (OUTBOX.length) {
       const it = OUTBOX[0];
       try {
-        const d = await api(it.action, it.data);
+        const d = await api(it.action, it.data, it.rid);
         OUTBOX.shift(); saveOutbox(); NETDOWN = false;
         if (!OUTBOX.length) { S = d; saveCache(); }
       } catch (e) {
@@ -338,17 +339,20 @@ function run(action, data, msg){
   try { localApply(action, data); } catch (e) { return toast('⚠ ' + e.message); }
   clearDraft(action, data);
   const label = data && data.label ? (ACTL[action] || '') + ' — ' + data.label : (ACTL[action] || '') + (data && data.amount ? ' ' + num(data.amount) : '') + (data && (data.notes || data.task || data.item) ? ' — ' + String(data.notes || data.task || data.item).slice(0, 60) : '');
-  OUTBOX.push({ action, data, label, at: nowStr() }); saveOutbox();
+  OUTBOX.push({ action, data, label, at: nowStr(), rid: Date.now().toString(36) + Math.random().toString(36).slice(2, 8) }); saveOutbox();
   render(); saveCache(); if (msg) toast(msg);
   flush();
 }
 async function refresh(silent){
   if (OUTBOX.length) { if (!silent) toast(NETDOWN ? 'لسه مفيش نت — هيتبعت أول ما يرجع' : 'بيتبعت…'); return flush(); }
-  if (SENDING) return;
+  if (SENDING || (REFRESHING && silent)) return;
   if (!silent) toast('بيتحدث…');
-  try { const d = await api('load'); if (OUTBOX.length || SENDING) return; S = d; NETDOWN = false; saveCache(); softRender(); if (!silent) toast('اتحدث ✔'); }
+  REFRESHING = true;
+  try { const d = await api('load', silent ? {} : { fresh: 1 }); if (OUTBOX.length || SENDING) return; S = d; NETDOWN = false; saveCache(); softRender(); if (!silent) toast('اتحدث ✔'); }
   catch (e) { if (e instanceof NetErr) { NETDOWN = true; softRender(); } if (!silent) toast('⚠ ' + e.message); }
+  finally { REFRESHING = false; }
 }
+let REFRESHING = false;
 
 /* ===================== الدخول ===================== */
 function loginView(){
@@ -1144,9 +1148,9 @@ function delSale(id){
 /* ===== التحليلات (من تاب التجار وتفاصيل الإنتاج في شيت المبيعات) ===== */
 let AYEAR = '', AVIEW = 'prod', ATRADER = '', ALOAD = false, AERR = '';
 let ANA = {}; try { ANA = JSON.parse(localStorage.getItem('fwp_ana') || '{}'); } catch (e) {}
-async function anaFetch(y){
+async function anaFetch(y, fresh){
   ALOAD = true; AERR = ''; render();
-  try { const d = await api('analytics', { year: y }); ANA[d.year] = d; AYEAR = d.year; try { localStorage.setItem('fwp_ana', JSON.stringify(ANA)); } catch (e) {} }
+  try { const d = await api('analytics', { year: y, fresh: fresh ? 1 : 0 }); ANA[d.year] = d; AYEAR = d.year; try { localStorage.setItem('fwp_ana', JSON.stringify(ANA)); } catch (e) {} }
   catch (e) { AERR = e.message; }
   ALOAD = false; render();
 }
@@ -1160,7 +1164,7 @@ function anaView(){
   let h = `<div class="sh-head"><div class="row" style="flex-wrap:nowrap"><b style="font-size:17px">📊 التحليلات</b>
     <div style="display:flex;gap:6px">${years.map(y => `<button class="sh-y ${AYEAR === y ? 'on' : ''}" onclick="AYEAR='${y}';ATRADER='';${ANA[y] ? 'render()' : `anaFetch('${y}')`}">موسم ${y}</button>`).join('')}</div></div>
     <div class="chips" style="margin:10px 0 0"><button class="sh-y ${AVIEW === 'prod' ? 'on' : ''}" onclick="AVIEW='prod';render()">🌾 تفاصيل الإنتاج</button><button class="sh-y ${AVIEW === 'trd' ? 'on' : ''}" onclick="AVIEW='trd';render()">🤝 التجار</button>
-    <button class="sh-y" onclick="anaFetch(AYEAR)">↻</button></div></div>`;
+    <button class="sh-y" onclick="anaFetch(AYEAR, true)">↻</button></div></div>`;
   if (ALOAD) h += `<div class="card muted">⏳ بيحمّل التحليلات من شيت المبيعات…</div>`;
   if (AERR) h += `<div class="card warn">⚠ ${esc(AERR)}${a ? ' — بتشوف آخر نسخة اتحملت' : ''}</div>`;
   if (!a) return h;
