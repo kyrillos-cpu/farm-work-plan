@@ -1393,9 +1393,9 @@ function assetsCard(){
   const L = CASHL().filter(isAsset).sort(cashSort);
   const allEx = CASHL().filter(c => c.kind === 'مصروف'), exTot = allEx.reduce((a, c) => a + (Number(c.amount) || 0), 0);
   const tot = L.reduce((a, c) => a + (Number(c.amount) || 0), 0);
-  let h = `<div class="card" style="border-inline-start:5px solid #8a6bbf"><div class="row"><b>🏗 Assets</b><b style="font-size:18px;color:#8a6bbf">${num(tot)}</b></div>
+  let h = `<div class="card" style="border-inline-start:5px solid #8a6bbf"><div class="row"><b>💸 إجمالي المصروفات</b><b style="font-size:18px">${num(exTot)}</b></div>
     <div class="stats" style="grid-template-columns:repeat(2,minmax(0,1fr));margin:8px 0"><div class="stat"><b style="color:var(--r)">${num(exTot - tot)}</b>🧾 Expense</div><div class="stat"><b style="color:#8a6bbf">${num(tot)}</b>🏗 Asset</div></div>
-    <div class="muted" style="margin-bottom:8px">إجمالي كل المصروفات ${num(exTot)} — منهم أصول ${num(tot)}. علشان تحوّل أي مصروف لـ Asset دوس على زرار 🧾 Expense اللي جنبه في القايمة.</div>`;
+    <div class="muted" style="margin-bottom:8px">علشان تحوّل أي مصروف لـ Asset دوس على زرار 🧾 Expense اللي جنبه في القايمة.</div>`;
   if (L.length) h += `<div class="btns"><button class="btn ${ASSETS_OPEN ? '' : 'b'}" onclick="ASSETS_OPEN=!ASSETS_OPEN;render()">${ASSETS_OPEN ? '▲ إخفاء القايمة' : '👁 عرض الأصول'} (${L.length})</button><button class="btn" onclick="assetsExport()">⬇ تصدير ملف Excel</button></div>`;
   if (ASSETS_OPEN) h += L.map(c => `<div class="crow"><div style="flex:1;min-width:0"><div style="white-space:pre-wrap">${esc(c.notes)}${c.item ? ' — ' + esc(c.item) : ''}</div><div class="muted">${esc(c.date)}${c.category ? ' · ' + escv(c.category) : ''} · ${esc(boxName(String(c.from)))}</div></div><b style="color:#8a6bbf">${num(c.amount)}</b></div>`).join('');
   return h + `</div>`;
