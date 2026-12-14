@@ -114,7 +114,8 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:#3a8f8a;box-sh
 .todo{background:#f4faf7;border-color:#e0ece6}
 .empty{background:#ffffffb3;border-color:#d6e0db}
 details#addform,.card details{scroll-margin-top:120px}
-.atab{width:100%;border-collapse:collapse;font-size:13px;white-space:nowrap}.atab th,.atab td{padding:7px 9px;border-bottom:1px solid var(--line);text-align:center}.atab th{background:var(--g2);color:var(--g);font-weight:800}.atab td:first-child{text-align:start;font-weight:700;position:sticky;inset-inline-start:0;background:#fff}
+.atab{width:100%;border-collapse:collapse;font-size:12.5px;white-space:nowrap}.atab th,.atab td{padding:4px 8px;line-height:1.5;border-bottom:1px solid var(--line);text-align:center}.atab th{background:var(--g2);color:var(--g);font-weight:800}.atab td:first-child{text-align:start;font-weight:700;position:sticky;inset-inline-start:0;background:#fff}
+.atab tr.asub td{font-size:11.5px;color:var(--m);font-weight:400!important;padding-top:1px;padding-bottom:1px}.atab tr.atot td{font-weight:800;background:var(--g2)!important;color:var(--g)}.acards{display:flex;gap:6px;margin-bottom:8px}.acard{flex:1;background:#fff;border:1px solid var(--line);border-radius:12px;padding:7px 8px;text-align:center;cursor:pointer}.acard span{display:block;font-size:12px;color:var(--m)}.acard b{display:block;font-size:15px;color:var(--g)}.acard small{font-size:11.5px;color:var(--m)}.acard i{font-style:normal;font-weight:700}
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link id="cairo-font" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap">
@@ -1164,23 +1165,39 @@ async function anaAll(years, fresh){
   try { localStorage.setItem('fwp_ana', JSON.stringify(ANA)); } catch (e) {}
   ALOAD = false; render();
 }
+// أسماء المحاصيل بتختلف من سنة للتانية — بنوحّدها عشان تتقارن في نفس السطر
+const ANA_CROPS = [
+  ['الخيار الشتوي', /خيار.*(شتوي|شهير|باركودا|براكودا)/, /شهير|باركودا|براكودا/],
+  ['الخيار الصيفي', /خيار.*صيفي/], ['إيرلي فليم', /[اإأ]يرلي/], ['البلاك', /بلاك/], ['سوبيريور', /سو?بي?ريور|سبريور/],
+  ['كريمسون لبناني', /كريمسون.*لبناني/], ['كريمسون', /كريمسون/], ['تين إسباني', /تين/], ['المانجا', /مانج/], ['البارحي', /بار?حي/]
+];
+const anaCanon = n => { for (const [k, re, sub] of ANA_CROPS) if (re.test(n)) return [k, sub && sub.test(n) ? n : null]; return [String(n).replace(/^عنب\s+/, ''), null]; };
 function anaCompare(years){
-  const ys = years.filter(y => ANA[y] && ANA[y].production);
-  if (!ys.length) return '';
-  const hd = ANA[ys[ys.length - 1]].production.head;
+  const has = y => ANA[y] && ANA[y].production;
+  const col = (y, k) => ANA[y].production.head.indexOf(k);
   const totOf = y => ANA[y].production.rows.find(r => r[0] === 'الإجمالي') || [];
-  const val = (y, k) => { const i = ANA[y].production.head.indexOf(k); return i < 0 ? '' : anaVal(totOf(y)[i]); };
+  const val = (y, k) => { const i = col(y, k); return i < 0 ? '' : anaVal(totOf(y)[i]); };
   const NET = 'صافي البيع';
-  const max = Math.max(1, ...ys.map(y => anaNum(val(y, NET))));
-  let h = `<div class="sec">💰 صافي البيع لكل سنة</div>`;
-  h += ys.map(y => `<div class="srow" onclick="AYEAR='${y}';AVIEW='prod';render();scrollTo(0,0)"><b style="width:52px">${y}</b><div style="flex:1;min-width:0"><div class="abar"><i style="width:${Math.round(anaNum(val(y, NET)) * 100 / max)}%"></i></div>
-    <div class="sm">إجمالي البيع: ${esc(val(y, 'إجمالي البيع') || '-')} · النقلات: ${esc(val(y, 'عدد النقلات') || '-')}</div></div><b class="snet">${esc(val(y, NET) || '-')}</b></div>`).join('');
+  const ys = years.filter(y => has(y) && anaNum(val(y, NET)) > 0);
+  if (!ys.length) return years.some(has) ? '<div class="empty">مفيش مبيعات لسه في أي سنة</div>' : '';
+  const kfmt = n => n ? (Math.abs(n) >= 1e6 ? (n / 1e6).toFixed(2) + 'M' : Math.round(n / 1000) + 'K') : '-';
+  // كروت السنين
+  let h = `<div class="acards">${ys.map((y, i) => { const n = anaNum(val(y, NET)), p = i ? anaNum(val(ys[i - 1], NET)) : 0, ch = p ? Math.round((n - p) * 1000 / p) / 10 : null;
+    return `<div class="acard" onclick="AYEAR='${y}';AVIEW='prod';render();scrollTo(0,0)"><span>موسم ${y}</span><b>${num(n)}</b><small>${ch === null ? 'صافي البيع' : `<i style="color:${ch >= 0 ? 'var(--ok)' : 'var(--r)'}">${ch >= 0 ? '▲' : '▼'} ${Math.abs(ch)}%</i>`}</small></div>`; }).join('')}</div>`;
+  // المحاصيل
+  const groups = [], gmap = {};
+  ys.forEach(y => { const i = col(y, NET); ANA[y].production.rows.forEach(r => { if (!r[0] || r[0] === 'الإجمالي') return; const v = anaNum(r[i]); const [k, sub] = anaCanon(r[0]);
+    const g = gmap[k] || (gmap[k] = { k, v: {}, subs: {} }); if (!groups.includes(g)) groups.push(g);
+    g.v[y] = (g.v[y] || 0) + v; if (sub) { (g.subs[sub] = g.subs[sub] || {})[y] = v; } }); });
+  const gl = groups.filter(g => ys.some(y => g.v[y]));
   const th = `<tr><th></th>${ys.map(y => `<th>${y}</th>`).join('')}</tr>`;
-  h += `<div class="sec">🧮 مقارنة الإجماليات</div><div class="card" style="padding:0;overflow-x:auto"><table class="atab">${th}${hd.slice(1).map(k => `<tr><td>${esc(k)}</td>${ys.map(y => `<td>${esc(val(y, k) || '-')}</td>`).join('')}</tr>`).join('')}</table></div>`;
-  const crops = []; ys.forEach(y => ANA[y].production.rows.forEach(r => { if (r[0] && r[0] !== 'الإجمالي' && !crops.includes(r[0])) crops.push(r[0]); }));
-  const cv = (y, c) => { const p = ANA[y].production, i = p.head.indexOf(NET), r = p.rows.find(x => x[0] === c); return r && i >= 0 ? anaVal(r[i]) : ''; };
-  const cl = crops.filter(c => ys.some(y => anaNum(cv(y, c))));
-  if (cl.length) h += `<div class="sec">🌾 صافي البيع لكل محصول</div><div class="card" style="padding:0;overflow-x:auto"><table class="atab">${th}${cl.map(c => `<tr><td>${esc(c)}</td>${ys.map(y => `<td>${esc(cv(y, c) || '-')}</td>`).join('')}</tr>`).join('')}</table></div>`;
+  const cell = n => `<td>${n ? num(Math.round(n)) : '-'}</td>`;
+  h += `<div class="card" style="padding:0;overflow-x:auto;margin-bottom:8px"><table class="atab">${th.replace('<th></th>', '<th>صافي البيع</th>')}${gl.map(g => `<tr><td>${esc(g.k)}</td>${ys.map(y => cell(g.v[y])).join('')}</tr>` +
+    Object.keys(g.subs).map(sn => `<tr class="asub"><td>↳ ${esc(sn)}</td>${ys.map(y => cell(g.subs[sn][y])).join('')}</tr>`).join('')).join('')}
+    <tr class="atot"><td>الإجمالي</td>${ys.map(y => cell(anaNum(val(y, NET)))).join('')}</tr></table></div>`;
+  // مؤشرات مختصرة
+  const K = [['عدد النقلات', 'النقلات'], ['وزن الوكالة (كجم)', 'وزن الوكالة كجم'], ['إجمالي البيع', 'إجمالي البيع'], ['النولون', 'النولون'], ['العمولة', 'العمولة'], ['صافي سعر الكيلو', 'صافي الكيلو']];
+  h += `<div class="card" style="padding:0;overflow-x:auto"><table class="atab">${th.replace('<th></th>', '<th>المؤشرات</th>')}${K.filter(([k]) => ys.some(y => val(y, k))).map(([k, lb]) => `<tr><td>${lb}</td>${ys.map(y => `<td>${esc((val(y, k) || '-').replace(/\s*ج\.م/, ''))}</td>`).join('')}</tr>`).join('')}</table></div>`;
   return h;
 }
 const anaNum = s => { const n = Number(String(s || '').replace(/[^\d.\-]/g, '')); return isNaN(n) ? 0 : n; };
