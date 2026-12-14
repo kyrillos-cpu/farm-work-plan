@@ -130,6 +130,18 @@ details#addform,.card details{scroll-margin-top:120px}
 .clsb{border:1px solid var(--line);background:#fff;border-radius:8px;font:inherit;font-size:11.5px;padding:1px 7px;cursor:pointer;color:var(--m)}.clsb.on{background:#efe8fa;border-color:#c9b6ea;color:#6b4fa3;font-weight:700}
 .cstats{gap:5px;margin-bottom:6px}.cstats .stat{padding:5px 3px;font-size:11px;border-radius:11px;line-height:1.4;font-weight:700;color:#3d4a44}.cstats .stat b{font-size:15px}
 .cchips{gap:4px;margin-bottom:6px}.cchips .chip{padding:2px 10px;font-size:12px}
+.hback{border:0;background:#ffffff2e;border-radius:9px;width:30px;height:30px;display:flex;align-items:center;justify-content:center;cursor:pointer;flex:none}
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-bottom:10px}
+.tile{position:relative;border:0;border-radius:18px;padding:14px 12px;display:flex;flex-direction:column;align-items:flex-start;gap:5px;min-height:104px;font:inherit;cursor:pointer;text-align:start;box-shadow:0 6px 16px -12px #1f3a2f40}
+.tile b{font-size:16px}.tile .tsub,.needc .tsub{display:block;font-size:11.5px;color:#3d4a44;font-weight:600}
+.tico{width:40px;height:40px;border-radius:12px;background:#ffffffb3;display:flex;align-items:center;justify-content:center}
+.tbadge{position:absolute;top:9px;left:9px;background:var(--r);color:#fff;font-size:11px;font-weight:700;border-radius:10px;padding:0 7px;line-height:19px}
+.needc{background:#fff;border-radius:16px;margin-bottom:10px;overflow:hidden;box-shadow:0 6px 16px -12px #1f3a2f40}
+.needh{display:flex;align-items:center;gap:10px;width:100%;border:0;background:none;padding:11px 12px;font:inherit;color:var(--t);cursor:pointer}
+.needi{width:38px;height:38px;border-radius:12px;background:#fbe3e1;display:flex;align-items:center;justify-content:center;flex:none}
+.needr{display:flex;align-items:center;gap:8px;width:100%;border:0;border-top:1px solid var(--line);background:none;padding:10px 14px;font:inherit;font-weight:700;color:var(--t);cursor:pointer}.needr span{flex:1;text-align:start}
+.trow{display:flex;align-items:center;gap:10px;width:100%;background:#fff;border:0;border-radius:14px;padding:12px;font:inherit;font-size:14px;color:var(--t);cursor:pointer;box-shadow:0 6px 16px -12px #1f3a2f40}
+.tile:last-child:nth-child(odd){grid-column:1/-1;min-height:0;flex-direction:row;align-items:center;gap:10px}.tile:last-child:nth-child(odd) .tsub{margin-inline-start:auto}
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link id="cairo-font" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap">
@@ -161,7 +173,7 @@ let LTYPE = 'يومية', PAY = 'يومية', PAYWEEK = 0, WKIND = 'تشغيل';
 const isTask = w => w.src === 'task';
 const wpr = w => PRIS.indexOf(w.priority || 'متوسطة');
 const byPri = (a, b) => wpr(a) - wpr(b);
-let PIN = '', S = null, TAB = 0, DAY = null, BMONTH = 'next', busy = false;
+let PIN = '', S = null, TAB = -1, NEEDS_OPEN = false, DAY = null, BMONTH = 'next', busy = false;
 try { PIN = localStorage.getItem('fwp_phone') || ''; } catch (e) {}
 
 /* ===================== اللغة (عربي / English) ===================== */
@@ -385,7 +397,7 @@ async function doLogin(){
     S = await api('load');
     try { localStorage.setItem('fwp_phone', PIN); } catch (e) {}
     saveCache();
-    TAB = 0; DAY = null; render();
+    TAB = -1; DAY = null; render();
   } catch (e) { toast('⚠ ' + e.message); }
 }
 function logout(){
@@ -403,11 +415,62 @@ const isMine = o => o.to === S.me.name || o.to === 'الكل';
 const myOpenWork = () => S.work.filter(w => isAssignee(w) && w.status !== 'تم' && (!w.approval || w.approval === 'معتمد') && (isTask(w) || w.date <= addDays(0))).length;
 const openOrders  = () => S.orders.filter(o => o.status !== 'تم' && isMine(o)).length;
 const TABS = {
-  manager:   [['الرئيسية', sumView], ['التحليلات', anaView], ['الطلبات', reqView, pendingReqs], ['الشغل', workView, () => S.work.filter(w => w.approval === 'بانتظار').length], ['البادجيت', budView, openBudget], ['الإجازات', leaveView, () => LV().filter(l => l.status === 'بانتظار').length + lvLate().length], ['الخزنة', cashView], ['التسجيل', usersView]],
+  manager:   [['النهارده', sumView], ['التحليلات', anaView], ['الطلبات', reqView, pendingReqs], ['الشغل', workView, () => S.work.filter(w => w.approval === 'بانتظار').length], ['البادجيت', budView, openBudget], ['الإجازات', leaveView, () => LV().filter(l => l.status === 'بانتظار').length + lvLate().length], ['الخزنة', cashView], ['التسجيل', usersView]],
   engineer:  [['الشغل', workView, myOpenWork], ['طلباتي', reqView], ['العهدة', cashView], ['البادجيت', budView, openBudget], ['المبيعات', salesPanel, () => ((SL() || {}).rows || []).filter(r => !saleDone(r) && r.by === S.me.name).length], ['الإجازات', leaveView]],
   supervisor:[['الشغل', workView, myOpenWork]]
 };
-function goTab(name){ TAB = Math.max(0, TABS[S.me.role].findIndex(t => t[0] === name)); render(); scrollTo(0, 0); }
+function goTab(name){ openTab(Math.max(0, TABS[S.me.role].findIndex(t => t[0] === name))); }
+// الشاشة الرئيسية مربعات؛ كل قسم بيفتح لوحده وزرار الرجوع (أو زرار الموبايل) بيرجعك للمربعات
+function openTab(i){ if (TAB < 0) try { history.pushState({ fwpTab: 1 }, ''); } catch (e) {} TAB = i; NEEDS_OPEN = false; render(); scrollTo(0, 0); }
+function goHome(){ if (history.state && history.state.fwpTab) { history.back(); return; } TAB = -1; render(); scrollTo(0, 0); }
+window.addEventListener('popstate', () => { if (S && TAB >= 0 && (TABS[S.me.role] || []).length > 1) { TAB = -1; render(); scrollTo(0, 0); } });
+const TICO = {
+  home: '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>',
+  work: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 13h18"/>',
+  money: '<rect x="2" y="6" width="20" height="13" rx="2"/><circle cx="12" cy="12.5" r="3"/><path d="M6 9.5v.01M18 15.5v.01"/>',
+  chart: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+  bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0"/>',
+  leave: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+  team: '<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M16 4.5a3 3 0 0 1 0 6M18 14c2 .6 3 2.8 3 6"/>',
+  budget: '<path d="M4 4h16v16H4zM4 9h16M9 9v11"/>',
+  sale: '<path d="M3 3h2l2.4 12.2a2 2 0 0 0 2 1.8h8.2a2 2 0 0 0 2-1.6L21 8H6"/><circle cx="10" cy="20.5" r="1.3"/><circle cx="17" cy="20.5" r="1.3"/>',
+  back: '<path d="M9 6l6 6-6 6"/>', chev: '<path d="M15 6l-6 6 6 6"/>', down: '<path d="M6 9l6 6 6-6"/>'
+};
+const ico = (n, sz, c) => `<svg aria-hidden="true" width="${sz || 22}" height="${sz || 22}" viewBox="0 0 24 24" fill="none" stroke="${c || 'currentColor'}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${TICO[n] || ''}</svg>`;
+function tileMeta(name){
+  const td = addDays(0), safe = f => { try { return f(); } catch (e) { return ''; } };
+  const M = {
+    'النهارده': ['home', '#d3ebdf', '#2a6b53', () => { const t = S.work.filter(w => w.date === td); return `${t.length} شغلانة · ${t.filter(w => w.status === 'تم').length} خلصت`; }],
+    'الشغل': ['work', '#f8e2c2', '#975e15', () => { const t = S.work.filter(w => w.date === td); return `${t.length} النهارده · ${t.filter(w => w.status === 'تم').length} اتنفذت`; }],
+    'الطلبات': ['bell', '#d5e5f5', '#285f92', () => `${pendingReqs()} مستنية رد`],
+    'طلباتي': ['bell', '#d5e5f5', '#285f92', () => `${S.requests.filter(r => r.by === S.me.name && r.status !== 'تم').length} مفتوحة`],
+    'الخزنة': ['money', '#d3ebdf', '#2a6b53', () => { const b = cashBal(); return num(Object.keys(b).reduce((a, k) => a + (k === 'main' || k.indexOf('custody:') === 0 ? b[k] || 0 : 0), 0)) + ' نقدية'; }],
+    'العهدة': ['money', '#d3ebdf', '#2a6b53', () => num(cashBal()['custody:' + S.me.name] || 0) + ' في عهدتك'],
+    'التحليلات': ['chart', '#e3daf4', '#644698', () => 'المبيعات والتجار والسنين'],
+    'البادجيت': ['budget', '#f6d8dc', '#a84858', () => monthName(S.months.current)],
+    'الإجازات': ['leave', '#dbe3e9', '#41535f', () => lvLate().length ? `${lvLate().length} متأخر` : lvNow().length ? `${lvNow().length} في إجازة` : 'مفيش حد في إجازة'],
+    'المبيعات': ['sale', '#d6efe9', '#24705f', () => 'سجّل نقلة جديدة'],
+    'التسجيل': ['team', '#dbe3e9', '#41535f', () => 'فريق العمل']
+  };
+  const m = M[name] || ['home', '#e6f4ee', '#2a6b53', () => ''];
+  return { icon: m[0], bg: m[1], c: m[2], sub: safe(m[3]) };
+}
+function homeView(){
+  const tabs = TABS[S.me.role];
+  const items = tabs.map((t, i) => ({ t, i, n: t[2] ? t[2]() : 0 }));
+  const need = items.filter(x => x.n > 0), tot = need.reduce((a, x) => a + x.n, 0);
+  let h = '';
+  if (tot) {
+    h += `<div class="needc"><button class="needh" onclick="NEEDS_OPEN=!NEEDS_OPEN;render()"><span class="needi">${ico('bell', 21, '#b23a31')}</span><span style="flex:1;text-align:start"><b style="font-size:14.5px">${tot} ${tot === 1 ? 'حاجة محتاجة منك' : 'حاجات محتاجة منك'}</b><span class="tsub">${need.map(x => esc(x.t[0]) + ' ' + x.n).join(' · ')}</span></span>${ico(NEEDS_OPEN ? 'down' : 'chev', 18, '#7a8781')}</button>`;
+    if (NEEDS_OPEN) h += need.map(x => `<button class="needr" onclick="openTab(${x.i})"><span>${esc(x.t[0])}</span><b class="badge">${x.n}</b>${ico('chev', 16, '#9aa5a0')}</button>`).join('');
+    h += `</div>`;
+  }
+  const grid = items.filter(x => x.t[0] !== 'التسجيل'), team = items.find(x => x.t[0] === 'التسجيل');
+  h += `<div class="tiles">${grid.map(x => { const m = tileMeta(x.t[0]);
+    return `<button class="tile" style="background:${m.bg};color:${m.c}" onclick="openTab(${x.i})">${x.n ? `<span class="tbadge">${x.n}</span>` : ''}<span class="tico">${ico(m.icon, 23, m.c)}</span><b>${esc(x.t[0])}</b><span class="tsub">${esc(m.sub)}</span></button>`; }).join('')}</div>`;
+  if (team) h += `<button class="trow" onclick="openTab(${team.i})">${ico('team', 21, '#41535f')}<b style="flex:1;text-align:start">فريق العمل والتسجيل</b>${ico('chev', 18, '#7a8781')}</button>`;
+  return h;
+}
 /* ===== متقفلش الكيبورد: مفيش إعادة رسم للصفحة وإنت بتكتب ===== */
 let PENDING_RENDER = false;
 function typing(){
@@ -429,15 +492,15 @@ function render(keep){
   if (keep) document.querySelectorAll('main input[id], main textarea[id], main select[id]').forEach(e => kept[e.id] = e.value);
   const tabs = TABS[S.me.role];
   if (!tabs) { $('#app').innerHTML = trHTML('<div class="empty">الدور ده مش متعرف في شيت Users</div>'); return; }
-  if (TAB >= tabs.length) TAB = 0;
+  if (TAB >= tabs.length) TAB = -1;
+  if (tabs.length === 1) TAB = 0;
+  const HOME = TAB < 0;
   const y = window.scrollY;
   $('#app').innerHTML = trHTML(`<div class="top"><header>
-      <div class="hname"><img src="icon.svg?v=2" alt=""><b>Farm Work Plan</b><small>${esc(S.me.name)}${OUTBOX.length && !NETDOWN ? ' · ⏳ بيتحفظ…' : ''}</small></div>
+      <div class="hname">${HOME || tabs.length === 1 ? `<img src="icon.svg?v=2" alt=""><b>Farm Work Plan</b>` : `<button class="hback" onclick="goHome()" aria-label="رجوع">${ico('back', 18, '#fff')}</button><b>${esc(tabs[TAB][0])}</b>`}<small>${esc(S.me.name)}${OUTBOX.length && !NETDOWN ? ' · ⏳ بيتحفظ…' : ''}</small></div>
       <div class="hbar">${S.me.role === 'manager' ? `<button class="hbtn" onclick="setLang(LANG === 'en' ? 'ar' : 'en')">${LANG === 'en' ? 'ع' : 'EN'}</button> ` : ''}<button class="hbtn" onclick="refresh()">↻ تحديث</button> <button class="hbtn" onclick="logout()">خروج</button></div>
     </header>
-    ${tabs.length > 1 ? `<nav>${tabs.map((t, i) => { const n = t[2] ? t[2]() : 0;
-      return `<button class="${i === TAB ? 'on' : ''}" onclick="TAB=${i};render();scrollTo(0,0)">${t[0]}${n ? `<span class="badge">${n}</span>` : ''}</button>`; }).join('')}</nav>` : ''}
-    </div><main>${netBanner()}${tabs[TAB][1]()}</main>`);
+    </div><main>${netBanner()}${HOME ? homeView() : tabs[TAB][1]()}</main>`);
   Object.keys(kept).forEach(id => { const e = document.getElementById(id); if (e) e.value = kept[id]; });
   applyDraft();
   if (actId) { const e = document.getElementById(actId); if (e) { e.focus({ preventScroll: true }); try { if (sel) e.setSelectionRange(sel[0], sel[1]); } catch (x) {} } }
