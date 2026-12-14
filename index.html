@@ -350,7 +350,7 @@ document.addEventListener('change', onDraftInput, true);
 document.addEventListener('toggle', e => { if (e.target && e.target.id === 'addform') ADD_OPEN = e.target.open; }, true);
 const DRAFT_KEYS = {
   addWork: ['w_task', 'w_items', 'w_notes', 'w_n', 'w_hosha', 'w_rate', 'w_unit'], addReq: ['rq_d', 'sv_d', 'rq_items', 'sv_items'], addBudget: ['b_i', 'b_a'],
-  addLeave: ['lv_d', 'lv_note', 'lv_f', 'lv_t'], saveSale: () => SALE_IDS, setStaff: ['lv_nn', 'lv_no'],
+  addLeave: ['lv_d', 'lv_note', 'lv_f', 'lv_t', 'lv_ft', 'lv_tt'], saveSale: () => SALE_IDS, setStaff: ['lv_nn', 'lv_no'],
   addCash: ['c_amt', 'c_party', 'c_item', 'c_qty', 'c_notes'], addUser: ['u_n', 'u_p'], addOrder: ['o_t', 'o_due'],
   replyReq: d => ['rp_' + d.id], itemReq: d => d.op === 'add' ? ['ni_' + d.id] : [], itemWork: d => d.op === 'add' ? ['ni_' + d.id] : [], commentWork: d => ['wc_' + d.id], approveWork: d => ['an_' + d.id], updWork: d => ['ac_' + d.id, 'ct_' + d.id, 'un_' + d.id, 'nm_' + d.id]
 };
@@ -1582,9 +1582,24 @@ function lvBal(n){
 }
 const lvLate = () => LV().filter(l => l.status === 'معتمد' && !l.returned && l.to < TODAY());
 const lvNow = () => LV().filter(l => l.status === 'معتمد' && !l.returned && l.from <= TODAY() && l.to >= TODAY());
+// قاعدة الأيام: نزل قبل 3 العصر = يوم النزول إجازة، من 3 أو بعدها = يوم شغل.
+// رجع لحد 9 الصبح = يوم الرجوع شغل، بعد 9 = يوم الرجوع إجازة.
+const LV_OUT_CUT = '15:00', LV_BACK_CUT = '09:00';
+function lvCalc(fd, ft, td, tt){
+  if (!fd || !ft || !td || !tt) return null;
+  const from = ft < LV_OUT_CUT ? fd : addDaysFrom(fd, 1);
+  const to = tt <= LV_BACK_CUT ? addDaysFrom(td, -1) : td;
+  return { from, to, days: to >= from ? dayDiff(from, to) + 1 : 0, bad: td < fd || (td === fd && tt <= ft) };
+}
+const wday = d => new Date(d + 'T00:00:00').toLocaleDateString(LANG === 'en' ? 'en-GB' : 'ar-EG', { weekday: 'long' });
+const dshort = d => { const [, m, dd] = String(d).split('-'); return Number(dd) + '/' + Number(m); };
+const fmtT = t => { if (!t) return ''; let [h, m] = t.split(':').map(Number); const pm = h >= 12; h = h % 12 || 12; return h + ':' + String(m).padStart(2, '0') + (pm ? ' م' : ' ص'); };
 function lvDays(){
-  const f = val('lv_f'), t = val('lv_t'), e = document.getElementById('lv_d');
-  if (f && t && e) e.value = t >= f ? dayDiff(f, t) + 1 : '';
+  const c = lvCalc(val('lv_f'), val('lv_ft'), val('lv_t'), val('lv_tt')), e = document.getElementById('lv_d'), info = document.getElementById('lv_info');
+  if (!c || !e) { if (info) info.innerHTML = ''; return; }
+  if (c.bad) { e.value = ''; if (info) info.innerHTML = '<span style="color:var(--r)">⚠️ وقت الرجوع قبل وقت النزول</span>'; return; }
+  e.value = c.days || '';
+  if (info) info.innerHTML = c.days ? `🏖️ الإجازة من <b>${wday(c.from)} ${dshort(c.from)}</b> لحد <b>${wday(c.to)} ${dshort(c.to)}</b> = <b>${c.days} ${c.days > 2 && c.days < 11 ? 'أيام' : 'يوم'}</b>` : '✔ مفيش ولا يوم إجازة (النزول بعد 3 والرجوع قبل 9)';
 }
 const LVST = { 'معتمد': 't-g', 'بانتظار': 't-or', 'مرفوض': 't-red' };
 function leaveCard(l){
@@ -1592,7 +1607,7 @@ function leaveCard(l){
   const back = addDaysFrom(l.to, 1);
   let h = `<div class="card" style="${late ? 'border-inline-start:5px solid var(--r)' : ''}"><div class="row"><b>🏖️ ${esc(l.name)}</b><span class="tag ${LVST[l.status] || 't-g'}">${escv(l.status)}</span></div>
     <div style="margin-top:4px">من <b>${esc(l.from)}</b> لـ <b>${esc(l.to)}</b> · <b>${num(l.days)}</b> يوم</div>
-    <div class="muted">يرجع يوم ${esc(back)}${l.returned ? ` · ✔ رجع يوم ${esc(l.returned)}` : ''}${l.note ? ' · ' + esc(l.note) : ''}${mgr && l.by !== l.name ? '' : ''}</div>
+    <div class="muted">${[String(l.note || '').indexOf('🕒') === 0 ? '' : `يرجع يوم ${esc(back)}`, l.returned ? `✔ رجع يوم ${esc(l.returned)}` : '', l.note ? esc(l.note) : ''].filter(Boolean).join(' · ')}${mgr && l.by !== l.name ? '' : ''}</div>
     ${l.appNote ? `<div class="reply">💬 ${esc(l.appNote)}</div>` : ''}`;
   if (late) h += `<div class="warn" style="margin-top:6px">⚠️ كان المفروض يرجع يوم ${esc(back)} — متأخر ${dayDiff(back, TODAY())} يوم</div>`;
   if (mgr && l.status === 'بانتظار') h += `<input id="la_${l.id}" placeholder="ملاحظة (اختياري)"><div class="btns"><button class="btn" onclick="decideLeave('${l.id}','معتمد')">اعتماد ✔</button><button class="btn r" onclick="decideLeave('${l.id}','مرفوض')">رفض</button></div>`;
@@ -1616,8 +1631,13 @@ function leaveView(){
   if (!mgr) { const b = lvBal(S.me.name); h += `<div class="card" style="background:var(--g2);text-align:center"><div class="muted">رصيد إجازاتك</div><b style="font-size:34px">${num(b.bal)}</b> يوم${b.pending ? `<div class="muted">⏳ ${num(b.pending)} يوم مستني الاعتماد</div>` : ''}</div>`; }
   h += `<div class="card"><h3>${mgr ? '➕ تسجيل إجازة' : '➕ طلب إجازة'}</h3>
     ${mgr ? `<select id="lv_n">${ppl.map(n => `<option value="${escv(n)}">${esc(n)} — رصيده ${num(lvBal(n).bal)}</option>`).join('')}</select>` : ''}
-    <div class="row" style="gap:6px"><label style="flex:1">من<input id="lv_f" type="date" oninput="lvDays()" onchange="lvDays()"></label><label style="flex:1">لحد<input id="lv_t" type="date" oninput="lvDays()" onchange="lvDays()"></label></div>
-    <input id="lv_d" type="number" inputmode="numeric" placeholder="عدد الأيام">
+    <div class="muted" style="margin:2px 0">🚶 النزول</div>
+    <div class="row" style="gap:6px"><input id="lv_f" type="date" oninput="lvDays()" onchange="lvDays()" style="flex:3;margin:0"><input id="lv_ft" type="time" oninput="lvDays()" onchange="lvDays()" style="flex:2;margin:0"></div>
+    <div class="muted" style="margin:8px 0 2px">🏠 الرجوع</div>
+    <div class="row" style="gap:6px"><input id="lv_t" type="date" oninput="lvDays()" onchange="lvDays()" style="flex:3;margin:0"><input id="lv_tt" type="time" oninput="lvDays()" onchange="lvDays()" style="flex:2;margin:0"></div>
+    <div class="muted" style="margin:6px 2px;font-size:12px">نزل قبل 3 العصر = يوم النزول إجازة · من 3 وبعدها = شغل<br>الرجوع لحد 9 الصبح = يوم الرجوع شغل · بعد 9 = إجازة</div>
+    <div id="lv_info" style="margin:4px 2px 6px;font-size:14px"></div>
+    <input id="lv_d" type="number" inputmode="decimal" placeholder="عدد الأيام (بيتحسب لوحده)">
     <input id="lv_note" placeholder="ملاحظة (اختياري)">
     <button class="btn full" onclick="addLeave()">${mgr ? 'تسجيل' : 'إرسال للمدير'}</button></div>`;
   const pend = LV().filter(l => l.status === 'بانتظار');
@@ -1633,15 +1653,20 @@ function leaveView(){
   return h;
 }
 function addLeave(){
-  const mgr = S.me.role === 'manager', from = val('lv_f'), to = val('lv_t'), days = Number(val('lv_d'));
+  const mgr = S.me.role === 'manager', fd = val('lv_f'), ft = val('lv_ft'), td = val('lv_t'), tt = val('lv_tt'), days = Number(val('lv_d'));
   const name = mgr ? val('lv_n') : S.me.name;
   if (!name) return toast('اختار الشخص');
-  if (!from || !to) return toast('اختار التاريخ');
-  if (to < from) return toast('تاريخ الرجوع قبل تاريخ النزول');
+  if (!fd || !td) return toast('اختار تاريخ النزول والرجوع');
+  if (!ft || !tt) return toast('اكتب ساعة النزول وساعة الرجوع');
+  const c = lvCalc(fd, ft, td, tt);
+  if (c.bad) return toast('وقت الرجوع قبل وقت النزول');
+  if (!c.days) return toast('مفيش ولا يوم إجازة — النزول بعد 3 والرجوع قبل 9');
   if (!(days > 0)) return toast('اكتب عدد الأيام');
+  const from = c.from, to = c.to;
+  const tnote = `🕒 نزل ${wday(fd)} ${dshort(fd)} الساعة ${fmtT(ft)} · راجع ${wday(td)} ${dshort(td)} الساعة ${fmtT(tt)}`;
   const b = lvBal(name);
   if (days > b.bal - b.pending && !confirm(tr('الرصيد مش مكفي — المتاح') + ' ' + num(b.bal - b.pending) + '. ' + tr('تكمل برضه؟'))) return;
-  run('addLeave', { name, from, to, days, note: val('lv_note') }, mgr ? 'اتسجل ✔' : 'اتبعت ✔');
+  run('addLeave', { name, from, to, days, note: tnote + (val('lv_note') ? ' · ' + val('lv_note') : '') }, mgr ? 'اتسجل ✔' : 'اتبعت ✔');
 }
 function decideLeave(id, status){
   if (status === 'مرفوض' && !confirm(tr('ترفض الطلب ده؟'))) return;
