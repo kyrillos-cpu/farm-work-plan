@@ -1178,7 +1178,7 @@ function anaView(){
     });
     return h;
   }
-  const t = a.traders;
+  const t = a.traders ? Object.assign({}, a.traders, { groups: a.traders.groups.filter(g => !/[؟?]/.test(g.name)) }) : null;
   if (!t) return h + `<div class="empty">مفيش تاب "التجار" في شيت ${esc(a.year)}</div>`;
   const gTot = t.groups.find(g => /الإجمالي العام/.test(g.name));
   const people = t.rows.filter(r => r.name !== 'الإجمالي' && !/أفضل/.test(r.name));
