@@ -1237,9 +1237,11 @@ function anaView(){
   const gTot = t.groups.find(g => /الإجمالي العام/.test(g.name));
   const people = t.rows.filter(r => r.name !== 'الإجمالي' && !/أفضل/.test(r.name));
   const totCol = gTot && gTot.cols[0] ? gTot.cols[0].c : -1;
-  const ranked = people.filter(r => totCol >= 0 ? anaNum(r.vals[totCol]) > 0 : t.groups.some(g => g.cols.some(c => anaVal(r.vals[c.c])))).sort((x, y) => anaNum(y.vals[totCol]) - anaNum(x.vals[totCol]));
+  // اللي مكتوب قصاده "لا" في عمود "يدخل في ترشيح أفضل تاجر؟" في الشيت مش بيدخل الترتيب
+  const noRank = r => r.vals.some(v => String(v).trim() === 'لا');
+  const ranked = people.filter(r => !noRank(r)).filter(r => totCol >= 0 ? anaNum(r.vals[totCol]) > 0 : t.groups.some(g => g.cols.some(c => anaVal(r.vals[c.c])))).sort((x, y) => anaNum(y.vals[totCol]) - anaNum(x.vals[totCol]));
   if (!ATRADER || !people.some(r => r.name === ATRADER)) ATRADER = '';
-  h += `<div class="card"><label class="sf"><span>اختار التاجر</span><select onchange="ATRADER=this.value;render()"><option value="">— كل التجار (الترتيب) —</option>${ranked.map(r => `<option value="${escv(r.name)}" ${ATRADER === r.name ? 'selected' : ''}>${esc(r.name)}</option>`).join('')}</select></label></div>`;
+  h += `<div class="card"><label class="sf"><span>اختار التاجر</span><select onchange="ATRADER=this.value;render()"><option value="">— كل التجار (الترتيب) —</option>${ranked.map(r => `<option value="${escv(r.name)}" ${ATRADER === r.name ? 'selected' : ''}>${esc(r.name)}</option>`).join('')}${(() => { const ex = people.filter(r => noRank(r) && (totCol >= 0 ? anaNum(r.vals[totCol]) > 0 : false)); return ex.length ? `<optgroup label="مش داخلين في الترتيب">${ex.map(r => `<option value="${escv(r.name)}" ${ATRADER === r.name ? 'selected' : ''}>${esc(r.name)}</option>`).join('')}</optgroup>` : ''; })()}</select></label></div>`;
   if (!ATRADER) {
     const best = t.rows.filter(r => /أفضل/.test(r.name));
     best.forEach(r => { const v = r.vals.slice(1).map(anaVal).filter(Boolean); if (v.length) h += `<div class="card ana tot"><div class="row"><b>${esc(r.name)}</b><b class="anet">${esc(v[v.length - 1])}</b></div></div>`; });
