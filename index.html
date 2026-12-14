@@ -173,6 +173,7 @@ let LTYPE = 'يومية', PAY = 'يومية', PAYWEEK = 0, WKIND = 'تشغيل';
 const isTask = w => w.src === 'task';
 const wpr = w => PRIS.indexOf(w.priority || 'متوسطة');
 const byPri = (a, b) => wpr(a) - wpr(b);
+let WSEARCH = '';
 let PIN = '', S = null, TAB = -1, NEEDS_OPEN = false, DAY = null, BMONTH = 'next', busy = false;
 try { PIN = localStorage.getItem('fwp_phone') || ''; } catch (e) {}
 
@@ -562,7 +563,16 @@ function workView(){
 
   h += `<div class="chips">${[-1, 0, 1].map(n => { const d = addDays(n);
       return `<button class="chip ${DAY === d ? 'on' : ''}" onclick="DAY='${d}';render()">${dayName(d)}</button>`; }).join('')}
-    <input type="date" value="${DAY}" onchange="DAY=this.value;render()" style="width:auto;margin:0;padding:6px"></div>`;
+    <input type="date" value="${DAY}" onchange="DAY=this.value;render()" style="width:auto;margin:0;padding:6px"></div>
+    <input id="w_search" type="search" placeholder="🔎 دوّر على أي أمر أو مهمة (حتى اللي خلصت)" value="${escv(WSEARCH)}" oninput="WSEARCH=this.value;render(true)" style="margin-bottom:10px">`;
+  // البحث: بيدور في كل الأوامر والمهام من كل الأيام، اللي خلصت واللي لسه
+  const qq = WSEARCH.trim().toLowerCase();
+  if (qq.length >= 2) {
+    const hit = S.work.filter(w => [w.task, w.hosha, w.notes, w.names, w.sup, w.by, w.items, w.log, w.date].join(' ').toLowerCase().includes(qq)).sort((a, b) => b.date.localeCompare(a.date));
+    h += `<div class="sec">🔎 نتايج البحث (${hit.length})${hit.length > 40 ? ' — أحدث 40' : ''} <button class="chip" style="margin-inline-start:6px" onclick="WSEARCH='';render()">✕ مسح</button></div>`;
+    h += hit.length ? hit.slice(0, 40).map(w => `<div class="muted" style="margin:6px 4px -4px">📅 ${dayName(w.date)}</div>` + workCard(w)).join('') : '<div class="empty">مفيش حاجة بالكلام ده</div>';
+    return h;
+  }
   if (role !== 'supervisor') {
     const P = PREFILL && PREFILL.date === DAY ? PREFILL : null;
     h += `<details id="addform" class="card ${P ? 'prog' : ''}" ${role === 'engineer' || P || ADD_OPEN || DRAFT.w_task || DRAFT.w_notes ? 'open' : ''}><summary>➕ إضافة شغلانة لـ ${dayName(DAY)}</summary>
