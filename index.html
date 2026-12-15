@@ -142,6 +142,12 @@ details#addform,.card details{scroll-margin-top:120px}
 .needr{display:flex;align-items:center;gap:8px;width:100%;border:0;border-top:1px solid var(--line);background:none;padding:10px 14px;font:inherit;font-weight:700;color:var(--t);cursor:pointer}.needr span{flex:1;text-align:start}
 .trow{display:flex;align-items:center;gap:10px;width:100%;background:#fff;border:0;border-radius:14px;padding:12px;font:inherit;font-size:14px;color:var(--t);cursor:pointer;box-shadow:0 6px 16px -12px #1f3a2f40}
 .tile:last-child:nth-child(odd){grid-column:1/-1;min-height:0;flex-direction:row;align-items:center;gap:10px}.tile:last-child:nth-child(odd) .tsub{margin-inline-start:auto}
+.ktabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:8px 0}
+.ktab{border:1.5px solid transparent;background:var(--kb);color:var(--kc);border-radius:13px;padding:10px 6px;font:inherit;font-size:15px;font-weight:800;cursor:pointer;transition:.15s}
+.ktab.on{background:var(--kc);color:#fff;box-shadow:0 6px 14px -8px var(--kc)}
+.lsub{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;background:#f6e6cc;border-radius:12px;padding:5px;margin:-2px 0 10px}
+.lsub button{border:0;background:#fffaf1;color:#7a5216;border-radius:9px;padding:7px 4px;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+.lsub button.on{background:#a06a1c;color:#fff}
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link id="cairo-font" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap">
@@ -1075,7 +1081,13 @@ function cashForm(){
   if (!kinds.includes(CKIND)) CKIND = kinds[0];
   const items = [...new Set([...(F().crops || []).map(c => c.name), ...S.work.map(w => w.hosha), ...CASHL().map(c => c.item)].filter(Boolean))];
   const label = { 'مبيعات': '💰 مبيعات', 'بيع': '💰 بيع', 'سلفة': '🤝 سلفة واردة', 'رد سلفة': '↩ رد سلفة', 'سلفة صادرة': '📤 سلفة صادرة', 'تحصيل سلفة': '📥 تحصيل سلفة', 'تحويل': '↗ تحويل لعهدة', 'مصروف': '➖ مصروف' };
-  const chips = kinds.length > 1 ? `<div class="chips">${kinds.map(k => `<button class="chip ${CKIND === k ? 'on' : ''}" onclick="CKIND='${k}';render(true)">${label[k]}</button>`).join('')}</div>` : '';
+  // 4 تابات في صفين، والسلف ليها تفريعة تحتها
+  const isLoan = LOANK.includes(CKIND);
+  const KT = [['مبيعات', '💰 مبيعات', '#2f7a5f', '#dcefe5'], ['مصروف', '🧾 مصروف', '#b5473f', '#f8e0dd'], ['تحويل', '💼 عهد', '#2f5f8f', '#dde9f5'], ['سلف', '🤝 سلف', '#a06a1c', '#f6e6cc']];
+  const LT = [['سلفة صادرة', '📤 طلّعت سلفة'], ['سلفة', '🤝 أخدت سلفة'], ['رد سلفة', '↩ سدّدت سلفة'], ['تحصيل سلفة', '📥 جالي سداد']];
+  const chips = kinds.length > 1 ? `<div class="ktabs">${KT.map(([k, l, c, bg]) => { const on = k === 'سلف' ? isLoan : CKIND === k;
+      return `<button class="ktab ${on ? 'on' : ''}" style="--kc:${c};--kb:${bg}" onclick="CKIND='${k === 'سلف' ? (isLoan ? CKIND : 'سلفة صادرة') : k}';render(true)">${l}</button>`; }).join('')}</div>
+    ${isLoan ? `<div class="lsub">${LT.map(([k, l]) => `<button class="${CKIND === k ? 'on' : ''}" onclick="CKIND='${k}';render(true)">${l}</button>`).join('')}</div>` : ''}` : '';
   if (CKIND === 'مبيعات') return `<div class="card"><h3>➕ حركة جديدة — ${boxName(CBOX)}</h3>${chips}</div>` + salesPanel();
   let h = `<div class="card"><h3>➕ حركة جديدة — ${boxName(CBOX)}</h3>
     ${chips}
