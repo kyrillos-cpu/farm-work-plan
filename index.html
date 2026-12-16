@@ -424,7 +424,8 @@ const openOrders  = () => S.orders.filter(o => o.status !== 'تم' && isMine(o))
 const TABS = {
   manager:   [['النهارده', sumView], ['التحليلات', anaView], ['الطلبات', reqView, pendingReqs], ['الشغل', workView, () => S.work.filter(w => w.approval === 'بانتظار').length], ['البادجيت', budView, openBudget], ['الإجازات', leaveView, () => LV().filter(l => l.status === 'بانتظار').length + lvLate().length], ['الخزنة', cashView], ['التسجيل', usersView]],
   engineer:  [['الشغل', workView, myOpenWork], ['طلباتي', reqView], ['العهدة', cashView], ['البادجيت', budView, openBudget], ['المبيعات', salesPanel, () => ((SL() || {}).rows || []).filter(r => !saleDone(r) && r.by === S.me.name).length], ['الإجازات', leaveView]],
-  supervisor:[['الشغل', workView, myOpenWork]]
+  supervisor:[['الشغل', workView, myOpenWork]],
+  accountant:[['العهدة', cashView]]
 };
 function goTab(name){ openTab(Math.max(0, TABS[S.me.role].findIndex(t => t[0] === name))); }
 // الشاشة الرئيسية مربعات؛ كل قسم بيفتح لوحده وزرار الرجوع (أو زرار الموبايل) بيرجعك للمربعات
@@ -1053,7 +1054,7 @@ function cashBal(){
   return b;
 }
 const holders = () => {
-  const s = new Set(S.users.filter(u => u.role === 'engineer').map(u => u.name));
+  const s = new Set(S.users.filter(u => u.role === 'engineer' || u.role === 'accountant').map(u => u.name));
   CASHL().forEach(c => [c.from, c.to].forEach(x => { if (String(x).indexOf('custody:') === 0) s.add(x.slice(8)); }));
   return [...s];
 };
@@ -1122,7 +1123,7 @@ function cashView(){
   }
   h += cashForm();
   if (mgr) h += erpCard() + (CBOX === 'main' ? assetsCard() + loansCard() : '');
-  else if (CBOX === 'custody:' + S.me.name) h += erpCard();
+  else h += expCard() + erpCard();
   const L = ledger(CBOX);
   const months = [...new Set(L.map(x => String(x.c.date).slice(0, 7)))].sort().reverse();
   if (!CMONTH || !months.includes(CMONTH)) CMONTH = months[0] || '';
@@ -1137,9 +1138,9 @@ function cashView(){
   h += `<div class="card" style="padding:4px 10px">${ML.slice().reverse().map(x => { const c = x.c;
       const canDel = mgr || (c.kind === 'مصروف' && c.by === S.me.name);
       return `<div class="crow"><div style="flex:1;min-width:0"><div style="white-space:pre-wrap">${cashDesc(c)}</div>
-        <div class="muted">${c.date}${c.category ? ' · ' + escv(c.category) : ''}${c.notes && ['بيع', 'سلفة', 'رد سلفة', 'سلفة صادرة', 'تحصيل سلفة', 'تحويل', 'رد عهدة'].includes(c.kind) ? ' · ' + esc(c.notes) : ''}${mgr ? ' · ' + esc(c.by) : ''}</div></div>
+        <div class="muted">${c.date}${c.category ? ' · ' + escv(c.category) : ''}${c.notes && ['بيع', 'سلفة', 'رد سلفة', 'سلفة صادرة', 'تحصيل سلفة', 'تحويل', 'رد عهدة'].includes(c.kind) ? ' · ' + esc(c.notes) : ''}${c.by ? ' · ✍ ' + esc(c.by) : ''}${c.erp && c.erpAt ? ' · ERP ✔ ' + esc(String(c.erpAt).split(' · ').pop()) : ''}</div></div>
         <div style="text-align:end;white-space:nowrap"><b style="color:${x.inn ? 'var(--ok)' : 'var(--r)'}">${x.inn ? '+' : '−'}${num(x.a)}</b><div class="muted">رصيد ${num(x.bal)}</div>
-        <div style="display:flex;gap:4px;justify-content:flex-end;align-items:center;margin-top:2px">${c.kind === 'مصروف' ? (mgr || (c.by === S.me.name && String(c.from).startsWith('custody:')) ? `<button class="clsb ${isAsset(c) ? 'on' : ''}" onclick="clsToggle('${c.id}')">${isAsset(c) ? '🏗 Asset' : '🧾 Expense'}</button>` : `<span class="clsb ${isAsset(c) ? 'on' : ''}">${isAsset(c) ? '🏗 Asset' : '🧾 Expense'}</span>`) : ''}${erpOk(c) && (mgr || CBOX === 'custody:' + S.me.name) ? `<button class="erpb ${c.erp ? 'on' : ''}" onclick="erpToggle('${c.id}')" title="${c.erp ? escv(c.erpAt) : ''}">${c.erp ? '✔' : '☐'} ERP</button>` : ''}
+        <div style="display:flex;gap:4px;justify-content:flex-end;align-items:center;margin-top:2px">${c.kind === 'مصروف' ? (mgr || (c.by === S.me.name && String(c.from).startsWith('custody:')) ? `<button class="clsb ${isAsset(c) ? 'on' : ''}" onclick="clsToggle('${c.id}')">${isAsset(c) ? '🏗 Asset' : '🧾 Expense'}</button>` : `<span class="clsb ${isAsset(c) ? 'on' : ''}">${isAsset(c) ? '🏗 Asset' : '🧾 Expense'}</span>`) : ''}${erpOk(c) && canErp(c) ? `<button class="erpb ${c.erp ? 'on' : ''}" onclick="erpToggle('${c.id}')" title="${c.erp ? escv(c.erpAt) : ''}">${c.erp ? '✔' : '☐'} ERP</button>` : ''}
         ${canDel && !c.ref ? `<button class="x" onclick="delCash('${c.id}')">✕</button>` : ''}</div></div></div>`; }).join('')}</div>`;
   if (mgr && CBOX === 'main') h += custodyInfo(CMONTH) + monthReport(CMONTH);
   return h;
@@ -1373,14 +1374,45 @@ function anaView(){
 let ERPONLY = false;
 // المدير: الـ ERP للخزنة الأم بس (من غير العهد والسلف ورصيد أول المدة)
 // المهندس: الـ ERP لمصاريف عهدته هو بس
-const erpOk = c => S.me.role !== 'manager' ? (c.kind === 'مصروف' && c.from === 'custody:' + S.me.name) : erpMain(c);
+const erpOk = c => erpMain(c) || (c.kind === 'مصروف' && String(c.from || '').startsWith('custody:'));
+// المدير والمحاسب يعلّموا على أي حركة، المهندس على مصاريف عهدته بس
+const canErp = c => S.me.role === 'manager' || S.me.role === 'accountant' || c.from === 'custody:' + S.me.name;
 const erpMain = c => !LOANK.includes(c.kind) && !['تحويل', 'رد عهدة', 'رصيد أول المدة'].includes(c.kind) && !String(c.from || '').startsWith('custody:') && !String(c.to || '').startsWith('custody:');
 const notInErp = () => CASHL().filter(c => !c.erp && erpOk(c)).sort((a, b) => String(a.date).localeCompare(String(b.date)) || String(a.created).localeCompare(String(b.created)));
+// تجميع حسب اللي سجّل: [[الاسم, {n عدد, a مبلغ}]]
+function byPerson(L){
+  const m = {}; L.forEach(c => { const k = c.by || '—'; (m[k] = m[k] || { n: 0, a: 0 }).n++; m[k].a += Number(c.amount) || 0; });
+  return Object.entries(m).sort((x, y) => y[1].a - x[1].a);
+}
+let EXP_OPEN = false;
+// كل المصاريف (الخزنة الأم + كل العهد) — الكل بيشوفها: المدير والمهندس والمحاسب
+function expCard(){
+  const L = CASHL().filter(c => c.kind === 'مصروف').sort(cashSort), tot = L.reduce((a, c) => a + (Number(c.amount) || 0), 0);
+  if (!L.length) return '';
+  const as = L.filter(isAsset).reduce((a, c) => a + (Number(c.amount) || 0), 0);
+  let h = `<div class="card" style="border-inline-start:5px solid var(--r)"><div class="row"><b>💸 إجمالي المصروفات</b><b style="font-size:18px">${num(tot)}</b></div>
+    <div class="muted" style="margin:4px 0 8px">${byPerson(L).map(([n, k]) => `✍ ${esc(n)}: <b>${num(k.a)}</b>`).join(' · ')}${as ? `<br>🧾 Expense ${num(tot - as)} · 🏗 Asset ${num(as)}` : ''}</div>
+    <div class="btns"><button class="btn ${EXP_OPEN ? '' : 'b'}" onclick="EXP_OPEN=!EXP_OPEN;render()">${EXP_OPEN ? '▲ إخفاء القايمة' : '👁 عرض كل المصروفات'}</button><button class="btn" onclick="expExport()">⬇ تصدير ملف Excel</button></div>`;
+  return h + (EXP_OPEN ? expList(L) : '') + `</div>`;
+}
+function expList(L){
+  let lastM = '';
+  return L.map(c => { const mm = String(c.date).slice(0, 7), head = mm !== lastM ? `<div class="sec" style="margin:10px 0 2px">${monthName(mm)}</div>` : ''; lastM = mm;
+    return head + `<div class="crow"><div style="flex:1;min-width:0"><div style="white-space:pre-wrap">${esc(c.notes)}${c.item ? ' — ' + esc(c.item) : ''}</div><div class="muted">${esc(c.date)} · ✍ ${esc(c.by)} · ${esc(boxName(String(c.from)))}</div></div><b style="color:var(--r)">−${num(c.amount)}</b></div>`; }).join('');
+}
+function expExport(){
+  const L = CASHL().filter(c => c.kind === 'مصروف').sort(cashSort); if (!L.length) return toast('مفيش حركات');
+  const rows = L.map(c => [c.date, c.notes, Number(c.amount) || 0, isAsset(c) ? 'Asset' : 'Expense', c.category, c.item, boxName(String(c.from)), c.by, c.created, c.erp ? 'تم' : '', c.erpAt]);
+  rows.push([], ['الإجمالي', '', L.reduce((a, c) => a + (Number(c.amount) || 0), 0)]);
+  byPerson(L).forEach(([n, k]) => rows.push(['', 'سجّلها ' + n, k.a]));
+  csvDownload('كل-المصروفات', ['التاريخ', 'البيان', 'المبلغ', 'النوع', 'التصنيف', 'الحوشة', 'اتصرف من', 'سجّلها', 'وقت التسجيل', 'ERP', 'علّم الـ ERP'], rows);
+}
 function erpCard(){
   const L = notInErp(), tot = L.reduce((a, c) => a + (Number(c.amount) || 0), 0);
-  if (!L.length) return `<div class="card" style="padding:10px 12px"><div class="row"><span>🧾 ERP</span><span style="color:var(--ok);font-weight:700">✔ ${S.me.role === 'manager' ? 'كل الحركات متسجلة' : 'كل مصاريف عهدتك متسجلة'} على الـ ERP</span></div></div>`;
+  if (!L.length) return `<div class="card" style="padding:10px 12px"><div class="row"><span>🧾 ERP</span><span style="color:var(--ok);font-weight:700">✔ كل الحركات متسجلة على الـ ERP</span></div></div>`;
   return `<div class="card" style="border-inline-start:5px solid var(--o)"><div class="row"><b>🧾 لسه متسجلتش على الـ ERP</b><b style="color:var(--o);font-size:18px">${L.length}</b></div>
-    <div class="muted" style="margin:2px 0 8px">${L.length} حركة · مصروفات ${num(L.filter(c => c.kind !== 'بيع').reduce((a, c) => a + (Number(c.amount) || 0), 0))}${S.me.role === 'manager' ? ` · مبيعات ${num(L.filter(c => c.kind === 'بيع').reduce((a, c) => a + (Number(c.amount) || 0), 0))}` : ''}<br>من ${esc(L[0].date)} لـ ${esc(L[L.length - 1].date)}</div>
+    <div class="muted" style="margin:2px 0 2px">${byPerson(L).map(([n, k]) => `✍ ${esc(n)}: <b>${k.n}</b>`).join(' · ')}</div>
+    <div class="muted" style="margin:0 0 8px">${L.length} حركة · مصروفات ${num(L.filter(c => c.kind !== 'بيع').reduce((a, c) => a + (Number(c.amount) || 0), 0))}${L.some(c => c.kind === 'بيع') ? ` · مبيعات ${num(L.filter(c => c.kind === 'بيع').reduce((a, c) => a + (Number(c.amount) || 0), 0))}` : ''}<br>من ${esc(L[0].date)} لـ ${esc(L[L.length - 1].date)}</div>
     <div class="btns"><button class="btn ${ERPONLY ? '' : 'b'}" onclick="ERPONLY=!ERPONLY;render()">${ERPONLY ? '▲ إخفاء القايمة' : '👁 عرض اللي متسجلش'}</button>
     <button class="btn" onclick="erpExport()">⬇ تصدير ملف Excel</button></div>
     ${ERPONLY ? erpList(L, tot) : ''}</div>`;
@@ -1388,14 +1420,14 @@ function erpCard(){
 function erpList(L, tot){
   const kin = c => c.kind === 'بيع';
   const sIn = L.filter(kin).reduce((a, c) => a + (Number(c.amount) || 0), 0), sOut = tot - sIn;
-  let h = S.me.role !== 'manager' ? '' : `<div class="stats" style="grid-template-columns:repeat(2,minmax(0,1fr));margin-top:10px"><div class="stat"><b style="color:var(--r)">${num(sOut)}</b>مصروفات</div><div class="stat"><b style="color:var(--ok)">${num(sIn)}</b>مبيعات</div></div>`;
+  let h = !L.some(kin) ? '' : `<div class="stats" style="grid-template-columns:repeat(2,minmax(0,1fr));margin-top:10px"><div class="stat"><b style="color:var(--r)">${num(sOut)}</b>مصروفات</div><div class="stat"><b style="color:var(--ok)">${num(sIn)}</b>مبيعات</div></div>`;
   let lastM = '';
   h += L.map(c => {
     const m = String(c.date).slice(0, 7), head = m !== lastM ? `<div class="sec" style="margin:10px 0 2px">${monthName(m)}</div>` : '';
     lastM = m;
-    return head + `<div class="crow"><div style="flex:1;min-width:0"><div>${cashDesc(c)}</div><div class="muted">${esc(c.date)}${c.category ? ' · ' + escv(c.category) : ''}</div></div>
+    return head + `<div class="crow"><div style="flex:1;min-width:0"><div>${cashDesc(c)}</div><div class="muted">${esc(c.date)}${c.category ? ' · ' + escv(c.category) : ''} · ✍ ${esc(c.by)}${String(c.from).startsWith('custody:') ? ' (عهدة)' : ''}</div></div>
       <div style="text-align:end;white-space:nowrap"><b style="color:${kin(c) ? 'var(--ok)' : 'var(--r)'}">${kin(c) ? '+' : '−'}${num(c.amount)}</b>
-      <div><button class="erpb" onclick="erpToggle('${c.id}')">☐ ERP</button></div></div></div>`;
+      <div>${canErp(c) ? `<button class="erpb" onclick="erpToggle('${c.id}')">☐ ERP</button>` : '<span class="erpb">☐ ERP</span>'}</div></div></div>`;
   }).join('');
   return h + `<button class="btn l full" style="margin-top:10px" onclick="erpAll()">✔ علّم الكل إنه اتسجل</button>`;
 }
@@ -1404,7 +1436,7 @@ function erpToggle(id){
   run('erpCash', { ids: [id], on: !c.erp }, c.erp ? 'اتشالت علامة الـ ERP' : '✔ اتسجل على الـ ERP');
 }
 function erpAll(){
-  const L = notInErp(); if (!L.length) return;
+  const L = notInErp().filter(canErp); if (!L.length) return;
   if (!confirm(tr('هتعلّم') + ' ' + L.length + ' ' + tr('حركة إنها اتسجلت على الـ ERP. تأكد إنك سجلتهم كلهم الأول. تمام؟'))) return;
   run('erpCash', { ids: L.map(c => c.id), on: true }, '✔ اتعلّموا كلهم');
 }
@@ -1418,7 +1450,7 @@ function erpExport(){
   const csv = '\uFEFF' + [H].concat(rows).map(r => r.map(q).join(',')).join('\r\n');
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
-  a.download = 'ERP-لسه-متسجلش-' + (S.me.role === 'manager' ? '' : 'عهدة-' + S.me.name + '-') + addDays(0) + '.csv';
+  a.download = 'ERP-لسه-متسجلش-' + addDays(0) + '.csv';
   document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
   toast('⬇ اتنزل الملف (' + L.length + ' حركة)');
 }
@@ -1483,6 +1515,9 @@ function assetsCard(){
   const tot = L.reduce((a, c) => a + (Number(c.amount) || 0), 0);
   let h = `<div class="card" style="border-inline-start:5px solid #8a6bbf"><div class="row"><b>💸 إجمالي المصروفات</b><b style="font-size:18px">${num(exTot)}</b></div>
     <div class="stats" style="grid-template-columns:repeat(2,minmax(0,1fr));margin:8px 0"><div class="stat"><b style="color:var(--r)">${num(exTot - tot)}</b>🧾 Expense</div><div class="stat"><b style="color:#8a6bbf">${num(tot)}</b>🏗 Asset</div></div>
+    <div class="muted" style="margin-bottom:4px">${byPerson(allEx).map(([n, k]) => `✍ ${esc(n)}: <b>${num(k.a)}</b>`).join(' · ')}</div>
+    <div class="btns" style="margin-bottom:8px"><button class="btn ${EXP_OPEN ? '' : 'b'}" onclick="EXP_OPEN=!EXP_OPEN;render()">${EXP_OPEN ? '▲ إخفاء القايمة' : '👁 عرض كل المصروفات'}</button><button class="btn" onclick="expExport()">⬇ تصدير ملف Excel</button></div>
+    ${EXP_OPEN ? expList(allEx.slice().sort(cashSort)) : ''}
     <div class="muted" style="margin-bottom:8px">علشان تحوّل أي مصروف لـ Asset دوس على زرار 🧾 Expense اللي جنبه في القايمة.</div>`;
   if (L.length) h += `<div class="btns"><button class="btn ${ASSETS_OPEN ? '' : 'b'}" onclick="ASSETS_OPEN=!ASSETS_OPEN;render()">${ASSETS_OPEN ? '▲ إخفاء القايمة' : '👁 عرض الأصول'} (${L.length})</button><button class="btn" onclick="assetsExport()">⬇ تصدير ملف Excel</button></div>`;
   if (ASSETS_OPEN) h += L.map(c => `<div class="crow"><div style="flex:1;min-width:0"><div style="white-space:pre-wrap">${esc(c.notes)}${c.item ? ' — ' + esc(c.item) : ''}</div><div class="muted">${esc(c.date)}${c.category ? ' · ' + escv(c.category) : ''} · ${esc(boxName(String(c.from)))}</div></div><b style="color:#8a6bbf">${num(c.amount)}</b></div>`).join('');
@@ -1715,9 +1750,9 @@ function usersView(){
   let h = `<div class="card"><h3>➕ تسجيل جديد</h3>
     <input id="u_n" placeholder="الاسم">
     <input id="u_p" type="tel" inputmode="numeric" dir="ltr" style="text-align:right" placeholder="رقم الموبايل (ده اللي هيدخل بيه)">
-    <select id="u_r"><option value="engineer">مهندس تنفيذي</option><option value="supervisor">مشرف عمالة</option></select>
+    <select id="u_r"><option value="engineer">مهندس تنفيذي</option><option value="supervisor">مشرف عمالة</option><option value="accountant">محاسب (العهدة والمصاريف بس)</option></select>
     <button class="btn full" onclick="addUser()">تسجيل</button></div>`;
-  [['engineer', '👷 المهندسين التنفيذيين'], ['supervisor', '🧑‍🌾 مشرفين العمالة']].forEach(([r, t]) => {
+  [['engineer', '👷 المهندسين التنفيذيين'], ['accountant', '🧮 المحاسبين'], ['supervisor', '🧑‍🌾 مشرفين العمالة']].forEach(([r, t]) => {
     const l = S.users.filter(u => u.role === r);
     h += `<div class="sec">${t} (${l.length})</div>`;
     h += l.length ? `<div class="card">${l.map(u => `<div class="row" style="padding:8px 0;border-bottom:1px solid var(--line)">
