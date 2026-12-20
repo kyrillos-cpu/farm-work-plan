@@ -565,7 +565,7 @@ function workView(){
   const tot = list.filter(isDaily).reduce((a, w) => a + (Number(w.workers) || 0), 0);
   const fixed = list.filter(w => !isDaily(w)).reduce((a, w) => a + (Number(w.workers) || 0), 0);
   const done = list.filter(w => w.status === 'تم').length;
-  const hoshas = [...new Set([...(F().crops || []).map(c => c.name), ...S.work.map(w => w.hosha)].filter(Boolean))];
+  const hoshas = [...new Set(['عام', ...(F().crops || []).map(c => c.name), ...S.work.map(w => w.hosha)].filter(Boolean))];
   let h = '';
 
   h += `<div class="chips">${[-1, 0, 1].map(n => { const d = addDays(n);
@@ -1087,7 +1087,7 @@ function cashForm(){
   const mgr = S.me.role === 'manager', isMain = CBOX === 'main', holder = isMain ? '' : CBOX.slice(8);
   const kinds = isMain ? ['مبيعات', 'مصروف', 'تحويل', 'سلفة', 'رد سلفة', 'سلفة صادرة', 'تحصيل سلفة'] : ['مصروف'];
   if (!kinds.includes(CKIND)) CKIND = kinds[0];
-  const items = [...new Set([...(F().crops || []).map(c => c.name), ...S.work.map(w => w.hosha), ...CASHL().map(c => c.item)].filter(Boolean))];
+  const items = [...new Set(['عام', ...(F().crops || []).map(c => c.name), ...S.work.map(w => w.hosha), ...CASHL().map(c => c.item)].filter(Boolean))];
   const label = { 'مبيعات': '💰 مبيعات', 'بيع': '💰 بيع', 'سلفة': '🤝 سلفة واردة', 'رد سلفة': '↩ رد سلفة', 'سلفة صادرة': '📤 سلفة صادرة', 'تحصيل سلفة': '📥 تحصيل سلفة', 'تحويل': '↗ تحويل لعهدة', 'مصروف': '➖ مصروف' };
   // 4 تابات في صفين، والسلف ليها تفريعة تحتها
   const isLoan = LOANK.includes(CKIND);
