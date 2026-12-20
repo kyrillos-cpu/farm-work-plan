@@ -170,7 +170,25 @@ const RTYPES = ['شراء','برنامج زراعي','عمالة','استفسا�
 const RICON = {'شراء':'🛒','برنامج زراعي':'📋','عمالة':'👷','استفسار':'❓','احتياج':'📦'};
 const RST = {'مستني':'t-or','موافق':'t-ok','مرفوض':'t-red','اترد':'t-b'};
 const WST = {'لسه':'t-red','شغال':'t-or','تم':'t-ok'};
-const BCATS = ['سماد','مبيدات','خامات','عمالة','صيانة','وقود','أخرى'];
+const BCATS = ['أسمدة ومبيدات','خامات','عمالة ثابتة','عمالة مؤقتة','عمالة تركيب وبلاستيك','عمالة شبكة ري','عمالة تقليم وتوريق','عمالة حصاد','صيانة','وقود','أخرى'];
+const BCATS_OLD = ['سماد','مبيدات','عمالة'];  // أسامي قديمة: بتفضل على الحركات القديمة بس متظهرش في الاختيار
+let BCAT_NEW = [];  // بنود اتضافت دلوقتي ولسه متسجلش عليها حركة
+// البنود = الأساسية + أي بند جديد اتسجل عليه مصروف أو بادجيت قبل كده (عشان أي حد يضيف بند يظهر للكل)
+function bcats(){
+  const used = [...((S && S.cash) || []).map(c => c.category), ...((S && S.budget) || []).map(b => b.category), ...BCAT_NEW];
+  const extra = used.filter(c => c && !BCATS.includes(c) && !BCATS_OLD.includes(c));
+  return [...new Set([...BCATS.slice(0, -1), ...extra, 'أخرى'])];
+}
+function catSelect(id){
+  return `<select id="${id}" onchange="newCat(this)">${bcats().map(c => `<option value="${escv(c)}">${esc(c)}</option>`).join('')}<option value="__new__">➕ بند جديد…</option></select>`;
+}
+function newCat(sel){
+  if (sel.value !== '__new__') return;
+  const n = (prompt('اسم البند الجديد') || '').trim();
+  if (!n) { sel.selectedIndex = 0; return; }
+  if (!bcats().includes(n)) { BCAT_NEW.push(n); const o = document.createElement('option'); o.value = n; o.textContent = n; sel.insertBefore(o, sel.querySelector('option[value="__new__"]')); }
+  sel.value = n;
+}
 
 let EDITREQ = '', BPRI = 'متوسطة', WPRI = 'متوسطة';
 const PRIS = ['عاجلة', 'عالية', 'متوسطة', 'منخفضة'], PRIC = { 'عاجلة': 't-red', 'عالية': 't-or', 'متوسطة': 't-b', 'منخفضة': 't-g' };
@@ -927,7 +945,7 @@ function budView(){
 
   if (isNext || isCur) {
     h += `<div class="card"><h3>➕ بند جديد${isCur ? ' — ' + monthName(m) : ''}</h3><input id="b_i" placeholder="البند (مثلاً: سلفات بوتاسيوم 20 شيكارة)">
-      <div class="grid2"><select id="b_c">${BCATS.map(c => `<option value="${c}">${c}</option>`).join('')}</select>
+      <div class="grid2">${catSelect('b_c')}
       <input id="b_a" type="number" min="0" inputmode="numeric" placeholder="المبلغ"></div>
       <div class="chips" style="margin:6px 0 0"><span class="muted">الأولوية:</span>${PRIS.map(p => `<button class="chip pri ${BPRI === p ? 'on' : ''}" style="--pc:${PRIX[p]}" onclick="BPRI='${p}';render(true)">${p}</button>`).join('')}</div>
       <button class="btn full" onclick="addBudget()">إضافة</button></div>`;
@@ -1108,7 +1126,7 @@ function cashForm(){
   if (CKIND === 'تحويل') h += `<select id="c_holder">${holders().map(n => `<option value="${escv(n)}">${esc(n)}</option>`).join('')}</select>`;
   if (CKIND === 'مصروف') h += `<div class="chips" style="margin:2px 0 6px"><button class="chip ${CCLS ? '' : 'on'}" onclick="CCLS='';render(true)">🧾 Expense</button><button class="chip ${CCLS ? 'on' : ''}" onclick="CCLS='asset';render(true)">🏗 Asset</button></div>
       ${CCLS ? `<div class="muted" style="margin-bottom:6px">Asset = أصل بيفضل معاك سنين (جرار، طاقة شمسية، شبكة ري…) — مش مصروف تشغيل</div>` : ''}<textarea id="c_notes" rows="2" placeholder="${CCLS ? 'الأصل إيه؟ (مثلاً جرار لوفول)' : 'اتصرف في إيه؟'}"></textarea>
-      <div class="grid2"><select id="c_cat">${BCATS.map(c => `<option value="${c}">${c}</option>`).join('')}</select><input id="c_item" list="il" placeholder="الحوشة (اختياري)"></div>`;
+      <div class="grid2">${catSelect('c_cat')}<input id="c_item" list="il" placeholder="الحوشة (اختياري)"></div>`;
   if (CKIND !== 'مصروف' && CKIND !== 'تحويل') h += `<textarea id="c_notes" rows="2" placeholder="ملاحظة (اختياري)"></textarea>`;
   h += `<datalist id="il">${items.map(x => `<option value="${esc(x)}">`).join('')}</datalist>
     <datalist id="tl">${[...new Set(CASHL().filter(c => c.kind === 'بيع').map(c => c.party))].map(x => `<option value="${esc(x)}">`).join('')}</datalist>
