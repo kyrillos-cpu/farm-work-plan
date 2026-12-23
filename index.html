@@ -148,6 +148,7 @@ details#addform,.card details{scroll-margin-top:120px}
 .lsub{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;background:#f6e6cc;border-radius:12px;padding:5px;margin:-2px 0 10px}
 .lsub button{border:0;background:#fffaf1;color:#7a5216;border-radius:9px;padding:7px 4px;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
 .lsub button.on{background:#a06a1c;color:#fff}
+.plots{background:#f3f7f5;border-radius:12px;padding:8px;margin:6px 0 8px}.plots .chip{margin:2px}.padd{border-style:dashed!important;color:var(--g)}
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link id="cairo-font" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap">
@@ -277,7 +278,7 @@ async function flush(){
   if (failed && !OUTBOX.length) await refresh(true);
   softRender();
 }
-const ACTL = { clsCash: 'تصنيف مصروف', saveSale: 'نقلة مبيعات', delSale: 'مسح نقلة مبيعات', addCash: 'حركة خزنة', addWork: 'أمر تشغيل', addReq: 'طلب', addBudget: 'بند بادجيت', addLeave: 'إجازة', delCash: 'مسح حركة', erpCash: 'علامة ERP' };
+const ACTL = { addPlot: 'إضافة حوشة', delPlot: 'حذف حوشة', clsCash: 'تصنيف مصروف', saveSale: 'نقلة مبيعات', delSale: 'مسح نقلة مبيعات', addCash: 'حركة خزنة', addWork: 'أمر تشغيل', addReq: 'طلب', addBudget: 'بند بادجيت', addLeave: 'إجازة', delCash: 'مسح حركة', erpCash: 'علامة ERP' };
 setInterval(() => { if (OUTBOX.length) flush(); }, 15000);
 window.addEventListener('online', () => flush());
 function saveCache(){ try { localStorage.setItem('fwp_cache', JSON.stringify({ pin: PIN, S })); } catch (e) {} }
@@ -290,6 +291,8 @@ function localApply(a, d){
   if (a === 'approveWork') Object.assign(f(S.work, d.id), { approval: d.approval, appNote: d.note });
   if (a === 'commentWork') { const w = f(S.work, d.id); let l = []; try { l = w.log ? JSON.parse(w.log) : []; } catch (e) {} l.push({ t: nowStr(), by: me, text: d.text }); w.log = JSON.stringify(l); }
   if (a === 'payWork') { const w = f(S.work, d.id); ['actual', 'rate', 'units'].forEach(k => { if (d[k] !== undefined && d[k] !== '') w[k] = Number(d[k]); }); if (d.contractor !== undefined) w.contractor = d.contractor; }
+  if (a === 'addPlot') { S.settings = S.settings || {}; const pl = S.settings.plots = S.settings.plots || []; if (!pl.includes(d.name)) pl.push(d.name); }
+  if (a === 'delPlot') { S.settings.plots = (S.settings.plots || []).filter(x => x !== d.name); }
   if (a === 'saveSettings') { S.settings = S.settings || {}; if (d.wage !== undefined) S.settings.wage = Number(d.wage) || 0; if (d.phi) S.settings.phi = d.phi; if (d.fertCode) S.settings.fertLinked = true; }
   if (a === 'delWork') rm('work', d.id);
   if (a === 'addReq') S.requests.push({ items: JSON.stringify(d.type === 'استفسار' ? [] : (d.items || []).map(t => ({ t, done: false, by: '', at: '', note: '' }))), id: tmp, created: nowStr(), type: d.type, details: d.details, by: me, status: 'مستني', reply: '' });
@@ -583,7 +586,7 @@ function workView(){
   const tot = list.filter(isDaily).reduce((a, w) => a + (Number(w.workers) || 0), 0);
   const fixed = list.filter(w => !isDaily(w)).reduce((a, w) => a + (Number(w.workers) || 0), 0);
   const done = list.filter(w => w.status === 'تم').length;
-  const hoshas = [...new Set(['عام', ...(F().crops || []).map(c => c.name), ...S.work.map(w => w.hosha)].filter(Boolean))];
+  const hoshas = [...new Set(['عام', ...PLOTS(), ...(F().crops || []).map(c => c.name), ...S.work.map(w => w.hosha)].filter(Boolean))];
   let h = '';
 
   h += `<div class="chips">${[-1, 0, 1].map(n => { const d = addDays(n);
@@ -1069,6 +1072,16 @@ function linkCard(){
 function saveFertCode(){ const c = val('s_fc'); if (!c) return toast('اكتب الكود السري'); run('saveSettings', { fertCode: c }, 'اتحفظ ✔ — بيتربط…'); }
 
 /* ===================== الخزنة الأم والعهد ===================== */
+// الحوش: قايمة متسجلة، والمصروف ممكن ينزل على أكتر من حوشة
+let CPLOTS = [], PLOT_ADD = false;
+const PLOTS = () => (S.settings && S.settings.plots) || [];
+function plotPick(){
+  const pl = PLOTS(), all = pl.length > 1 && pl.every(x => CPLOTS.includes(x));
+  return `<div class="plots"><div class="muted" style="margin:0 2px 4px">🌱 الحوشة${CPLOTS.length ? ` (${CPLOTS.length})` : ' — اختار واحدة أو أكتر (اختياري)'}</div><div class="chips" style="margin:0">${pl.length > 1 ? `<button class="chip ${all ? 'on' : ''}" onclick="CPLOTS=${all ? '[]' : 'PLOTS().slice()'};render(true)">كل الحوش</button>` : ''}${pl.map(x => `<button class="chip ${CPLOTS.includes(x) ? 'on' : ''}" onclick="plotTog('${escv(x)}')">${esc(x)}</button>`).join('')}<button class="chip padd" onclick="PLOT_ADD=!PLOT_ADD;render(true)">➕ إضافة حوشة</button></div>
+    ${PLOT_ADD ? `<div class="row" style="gap:6px;margin-top:6px"><input id="c_newplot" placeholder="اسم الحوشة (مثلاً الإيرلي فليم)" style="margin:0;flex:1"><button class="btn" onclick="plotAdd()">✔ حفظ</button></div>` : ''}${pl.length ? '' : '<div class="muted" style="margin-top:4px">مفيش حوش متسجلة لسه — دوس ➕ وضيفها مرة واحدة</div>'}</div>`;
+}
+function plotTog(x){ CPLOTS = CPLOTS.includes(x) ? CPLOTS.filter(y => y !== x) : CPLOTS.concat(x); render(true); }
+function plotAdd(){ const n = val('c_newplot').trim(); if (!n) return toast('اكتب اسم الحوشة'); if (PLOTS().includes(n)) return toast('الحوشة دي متسجلة'); PLOT_ADD = false; if (!CPLOTS.includes(n)) CPLOTS = CPLOTS.concat(n); run('addPlot', { name: n }, '✔ اتضافت ' + n); }
 let CBOX = 'main', CKIND = 'بيع', CMONTH = '', CCLS = '', CFLT = '', ASSETS_OPEN = false, LOANS_OPEN = false, LOANP = '';
 const isAsset = c => c.kind === 'مصروف' && c.cls === 'asset';
 const CASHL = () => (S && S.cash) || [];
@@ -1126,7 +1139,7 @@ function cashForm(){
   if (CKIND === 'تحويل') h += `<select id="c_holder">${holders().map(n => `<option value="${escv(n)}">${esc(n)}</option>`).join('')}</select>`;
   if (CKIND === 'مصروف') h += `<div class="chips" style="margin:2px 0 6px"><button class="chip ${CCLS ? '' : 'on'}" onclick="CCLS='';render(true)">🧾 Expense</button><button class="chip ${CCLS ? 'on' : ''}" onclick="CCLS='asset';render(true)">🏗 Asset</button></div>
       ${CCLS ? `<div class="muted" style="margin-bottom:6px">Asset = أصل بيفضل معاك سنين (جرار، طاقة شمسية، شبكة ري…) — مش مصروف تشغيل</div>` : ''}<textarea id="c_notes" rows="2" placeholder="${CCLS ? 'الأصل إيه؟ (مثلاً جرار لوفول)' : 'اتصرف في إيه؟'}"></textarea>
-      <div class="grid2">${catSelect('c_cat')}<input id="c_item" list="il" placeholder="الحوشة (اختياري)"></div>`;
+      ${catSelect('c_cat')}${plotPick()}`;
   if (CKIND !== 'مصروف' && CKIND !== 'تحويل') h += `<textarea id="c_notes" rows="2" placeholder="ملاحظة (اختياري)"></textarea>`;
   h += `<datalist id="il">${items.map(x => `<option value="${esc(x)}">`).join('')}</datalist>
     <datalist id="tl">${[...new Set(CASHL().filter(c => c.kind === 'بيع').map(c => c.party))].map(x => `<option value="${esc(x)}">`).join('')}</datalist>
@@ -1584,7 +1597,7 @@ function monthReport(m){
     <div class="muted" style="margin-top:6px">التحويلات للعهد مش مصروف — دي فلوس اتنقلت من جيب لجيب جوه المزرعة.</div></div>`;
 }
 function addCash(holder){
-  const d = { kind: CKIND, date: val('c_date'), amount: val('c_amt'), party: val('c_party'), item: val('c_item'), qty: val('c_qty'), notes: val('c_notes'), category: val('c_cat') };
+  const d = { kind: CKIND, date: val('c_date'), amount: val('c_amt'), party: val('c_party'), item: CKIND === 'مصروف' ? CPLOTS.join(' + ') : val('c_item'), qty: val('c_qty'), notes: val('c_notes'), category: val('c_cat') };
   if (!(Number(d.amount) > 0)) return toast('اكتب المبلغ');
   if (CKIND === 'بيع' && !d.party) return toast('اكتب اسم التاجر');
   if (LOANK.includes(CKIND) && CKIND !== 'سلفة' && !d.party) return toast('اكتب اسم الشخص');
@@ -1592,6 +1605,7 @@ function addCash(holder){
   if (CKIND === 'تحويل') { d.holder = val('c_holder'); if (!d.holder) return toast('سجّل مهندس الأول من تاب التسجيل'); }
   if (CKIND === 'مصروف' && holder) d.holder = holder;
   if (CKIND === 'مصروف' && CCLS) d.cls = 'asset';
+  CPLOTS = []; PLOT_ADD = false;
   run('addCash', d, 'اتسجل ✔');
 }
 function settleCustody(holder, amt){
@@ -1784,6 +1798,8 @@ function usersView(){
         <div><b>${esc(u.name)}</b><div class="muted" dir="ltr" style="text-align:right">${esc(u.phone)}</div></div>
         <button class="btn l" onclick="delUser('${esc(u.phone)}')">حذف</button></div>`).join('')}</div>` : `<div class="empty">مفيش حد متسجل لسه</div>`;
   });
+  h += `<div class="sec">🌱 الحوش المتسجلة (${PLOTS().length})</div><div class="card"><div class="chips" style="margin:0">${PLOTS().map(x => `<span class="chip">${esc(x)} <button class="x" style="margin-inline-start:4px" onclick="if(confirm(tr('تحذف الحوشة دي من القايمة؟')))run('delPlot',{name:'${escv(x)}'},'اتحذفت')">✕</button></span>`).join('') || '<span class="muted">مفيش حوش لسه — بتتضاف من فورم المصروف بزرار ➕ إضافة حوشة</span>'}</div>
+    <div class="row" style="gap:6px;margin-top:8px"><input id="c_newplot" placeholder="اسم حوشة جديدة" style="margin:0;flex:1"><button class="btn" onclick="plotAdd()">➕ إضافة</button></div></div>`;
   h += `<div class="sec">🔗 لينك وQR واحد للكل</div><div class="card" style="text-align:center">
     <div id="qr" style="display:inline-block;padding:10px;background:#fff;border-radius:8px"></div>
     <div class="muted" dir="ltr" style="word-break:break-all;margin:8px 0">${esc(appLink())}</div>
