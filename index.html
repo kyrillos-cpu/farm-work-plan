@@ -184,13 +184,29 @@ function catSelect(id){
   return `<select id="${id}" onchange="newCat(this)">${bcats().map(c => `<option value="${escv(c)}">${esc(c)}</option>`).join('')}<option value="__new__">➕ بند جديد…</option></select>`;
 }
 function newCat(sel){
-  if (sel.value !== '__new__') return;
-  const n = (prompt('اسم البند الجديد') || '').trim();
-  if (!n) { sel.selectedIndex = 0; ['input', 'change'].forEach(t => sel.dispatchEvent(new Event(t, { bubbles: true }))); return; }
+  const box = document.getElementById(sel.id + '_nb');
+  if (sel.value !== '__new__') { if (box) box.remove(); return; }
+  if (box) return;
+  // خانة جوه الفورم بدل نافذة السؤال (النافذة مش بتشتغل كويس في الأبلكيشن المتثبت)
+  const d = document.createElement('div');
+  d.id = sel.id + '_nb'; d.className = 'row'; d.style.cssText = 'gap:6px;margin:6px 0 8px';
+  d.innerHTML = `<input id="${sel.id}_nn" placeholder="${tr('اسم البند الجديد')}" style="margin:0;flex:1"><button type="button" class="btn">✔ ${tr('إضافة')}</button>`;
+  sel.insertAdjacentElement('afterend', d);
+  const inp = d.querySelector('input');
+  d.querySelector('button').onclick = () => catSave(sel.id);
+  inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); catSave(sel.id); } };
+  inp.focus();
+}
+function catSave(id){
+  const sel = document.getElementById(id), inp = document.getElementById(id + '_nn');
+  const n = ((inp && inp.value) || '').trim();
+  if (!sel) return;
+  if (!n) return toast('اكتب اسم البند الجديد');
   if (!bcats().includes(n)) { BCAT_NEW.push(n); const o = document.createElement('option'); o.value = n; o.textContent = n; sel.insertBefore(o, sel.querySelector('option[value="__new__"]')); }
   sel.value = n;
-  // نحدّث المسودة بالاسم الجديد بدل "بند جديد" عشان ميرجعش لو الفورم اتحدّث
+  const box = document.getElementById(id + '_nb'); if (box) box.remove();
   ['input', 'change'].forEach(t => sel.dispatchEvent(new Event(t, { bubbles: true })));
+  toast('✔ ' + n);
 }
 
 let EDITREQ = '', BPRI = 'متوسطة', WPRI = 'متوسطة';
@@ -534,6 +550,7 @@ function render(keep){
     </div><main>${netBanner()}${HOME ? homeView() : tabs[TAB][1]()}</main>`);
   Object.keys(kept).forEach(id => { const e = document.getElementById(id); if (e) e.value = kept[id]; });
   applyDraft();
+  document.querySelectorAll('main select[onchange^="newCat"]').forEach(x => { if (x.value === '__new__') { newCat(x); const i = document.getElementById(x.id + '_nn'); if (i && kept[x.id + '_nn']) i.value = kept[x.id + '_nn']; } });
   if (actId) { const e = document.getElementById(actId); if (e) { e.focus({ preventScroll: true }); try { if (sel) e.setSelectionRange(sel[0], sel[1]); } catch (x) {} } }
   window.scrollTo(0, y);
 }
@@ -988,6 +1005,7 @@ function setBudget(id, status){ run('setBudget', { id, status }, status === 'ت�
 function addBudget(){
   const item = val('b_i'), amount = val('b_a');
   if (!item) return toast('اكتب البند'); if (!(Number(amount) > 0)) return toast('اكتب المبلغ');
+  if (val('b_c') === '__new__') catSave('b_c');
   if (val('b_c') === '__new__') return toast('اكتب اسم البند الجديد');
   run('addBudget', { month: BMONTH === 'current' ? S.months.current : S.months.next, item, category: val('b_c'), amount, priority: BPRI }, 'اتضاف ✔');
   BPRI = 'متوسطة';
@@ -1605,6 +1623,7 @@ function addCash(holder){
   if (CKIND === 'بيع' && !d.party) return toast('اكتب اسم التاجر');
   if (LOANK.includes(CKIND) && CKIND !== 'سلفة' && !d.party) return toast('اكتب اسم الشخص');
   if (CKIND === 'مصروف' && !d.notes) return toast('اكتب البند اتصرف في إيه');
+  if (d.category === '__new__') { catSave('c_cat'); d.category = val('c_cat'); }
   if (d.category === '__new__') return toast('اكتب اسم البند الجديد');
   if (CKIND === 'تحويل') { d.holder = val('c_holder'); if (!d.holder) return toast('سجّل مهندس الأول من تاب التسجيل'); }
   if (CKIND === 'مصروف' && holder) d.holder = holder;
