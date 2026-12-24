@@ -186,9 +186,11 @@ function catSelect(id){
 function newCat(sel){
   if (sel.value !== '__new__') return;
   const n = (prompt('اسم البند الجديد') || '').trim();
-  if (!n) { sel.selectedIndex = 0; return; }
+  if (!n) { sel.selectedIndex = 0; ['input', 'change'].forEach(t => sel.dispatchEvent(new Event(t, { bubbles: true }))); return; }
   if (!bcats().includes(n)) { BCAT_NEW.push(n); const o = document.createElement('option'); o.value = n; o.textContent = n; sel.insertBefore(o, sel.querySelector('option[value="__new__"]')); }
   sel.value = n;
+  // نحدّث المسودة بالاسم الجديد بدل "بند جديد" عشان ميرجعش لو الفورم اتحدّث
+  ['input', 'change'].forEach(t => sel.dispatchEvent(new Event(t, { bubbles: true })));
 }
 
 let EDITREQ = '', BPRI = 'متوسطة', WPRI = 'متوسطة';
@@ -986,6 +988,7 @@ function setBudget(id, status){ run('setBudget', { id, status }, status === 'ت�
 function addBudget(){
   const item = val('b_i'), amount = val('b_a');
   if (!item) return toast('اكتب البند'); if (!(Number(amount) > 0)) return toast('اكتب المبلغ');
+  if (val('b_c') === '__new__') return toast('اكتب اسم البند الجديد');
   run('addBudget', { month: BMONTH === 'current' ? S.months.current : S.months.next, item, category: val('b_c'), amount, priority: BPRI }, 'اتضاف ✔');
   BPRI = 'متوسطة';
 }
@@ -1602,6 +1605,7 @@ function addCash(holder){
   if (CKIND === 'بيع' && !d.party) return toast('اكتب اسم التاجر');
   if (LOANK.includes(CKIND) && CKIND !== 'سلفة' && !d.party) return toast('اكتب اسم الشخص');
   if (CKIND === 'مصروف' && !d.notes) return toast('اكتب البند اتصرف في إيه');
+  if (d.category === '__new__') return toast('اكتب اسم البند الجديد');
   if (CKIND === 'تحويل') { d.holder = val('c_holder'); if (!d.holder) return toast('سجّل مهندس الأول من تاب التسجيل'); }
   if (CKIND === 'مصروف' && holder) d.holder = holder;
   if (CKIND === 'مصروف' && CCLS) d.cls = 'asset';
