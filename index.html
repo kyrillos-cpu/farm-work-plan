@@ -409,8 +409,28 @@ function applyDraft(){
   Object.keys(DRAFT).forEach(id => { const e = document.getElementById(id); if (e && (e.value === '' || e.tagName === 'SELECT')) e.value = DRAFT[id]; });
 }
 
+// أي تعديل على داتا موجودة بيسأل الأول (المسح كله بيسأل من مكانه)
+function askFor(a, d){
+  d = d || {};
+  const M = {
+    editReq: 'تحفظ التعديل على الطلب ده؟', editWork: 'تحفظ التعديل على الشغلانة دي؟', editLog: 'تحفظ التعديل على الرسالة دي؟',
+    editBudget: 'تحفظ التعديل على البند ده؟', priWork: 'تغيّر أولوية الشغلانة لـ «' + d.priority + '»؟', priBudget: 'تغيّر أولوية البند لـ «' + d.priority + '»؟',
+    clsCash: d.cls === 'asset' ? 'تحوّل المصروف ده لـ Asset؟' : 'تحوّل المصروف ده لـ Expense؟', saveSettings: 'تحفظ التعديل ده في الإعدادات؟',
+    undoOrder: 'ترجّع الأمر ده إنه لسه متنفذش؟', setBudget: d.status === 'ملغي' ? 'تلغي البند ده؟' : d.status === 'تم' ? '' : 'ترجّع البند ده؟',
+    payWork: 'تحفظ تعديل الحساب ده؟'
+  };
+  if (a === 'erpCash' && d.on === false && (d.ids || []).length === 1) return 'تشيل علامة الـ ERP من الحركة دي؟';
+  if ((a === 'itemWork' || a === 'itemReq') && d.op === 'note') return 'تحفظ الملاحظة دي؟';
+  if (a === 'itemWork' && d.op === 'toggle') { const w = S.work.find(x => x.id === d.id), it = w ? itemsOf(w) : []; if (it[d.idx] && it[d.idx].done) return 'تشيل علامة ✔ من البند ده؟'; }
+  if (a === 'itemReq' && d.op === 'toggle') { const r = S.requests.find(x => x.id === d.id), it = r ? itemsOf(r) : []; if (it[d.idx] && it[d.idx].done) return 'تشيل علامة ✔ من البند ده؟'; }
+  if (a === 'updWork') { const w = S.work.find(x => x.id === d.id); if (w && w.status === 'تم' && d.status !== 'تم') return 'ترجّع الشغلانة دي إنها لسه متخلصتش؟'; }
+  if (a === 'setStaff' && (S.staff || []).some(x => x.name === d.name)) return 'تغيّر الرصيد السابق لـ ' + d.name + ' لـ ' + d.opening + '؟';
+  return M[a] || '';
+}
 function run(action, data, msg){
   if (data && String(data.id || '').indexOf('tmp') === 0) return toast('استنى ثانية لحد ما يتحفظ');
+  const ask = askFor(action, data);
+  if (ask && !confirm(tr(ask))) { render(true); return; }
   try { localApply(action, data); } catch (e) { return toast('⚠ ' + e.message); }
   clearDraft(action, data);
   const label = data && data.label ? (ACTL[action] || '') + ' — ' + data.label : (ACTL[action] || '') + (data && data.amount ? ' ' + num(data.amount) : '') + (data && (data.notes || data.task || data.item) ? ' — ' + String(data.notes || data.task || data.item).slice(0, 60) : '');
