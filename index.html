@@ -1314,7 +1314,7 @@ function saleCard(r){
       ${ok && !old ? (() => { const cr = CASHL().find(x => x.ref === 'sale:' + SL().year + ':' + r.tab + ':' + r.row); return !cr ? '' : cr.to === 'wait' ? '<div class="sm" style="color:#a06a1c;font-weight:700">⏳ فلوسها في خزنة الانتظار</div>' : `<div class="sm" style="color:var(--ok);font-weight:700">✔ تم التسليم للخزنة الأم${cr.recv ? ' — ' + esc(String(cr.recv).split(' ')[0]) : ''}</div>`; })() : ''}
       ${r.by && r.by !== S.me.name ? `<div class="sm">✍ سجّلها ${esc(r.by)}</div>` : ''}
       ${r.notes ? `<div class="sm">📝 ${esc(r.notes)}</div>` : ''}</div>
-    ${ok ? `<b class="snet" style="${old ? 'color:var(--m)' : ''}">${num(c.net)}</b>` : `<button class="scta">🧾 كمّل</button>`}</div>`;
+    ${ok ? `<b class="snet" style="${old ? 'color:var(--m)' : ''}">${num(c.net)}</b>` : `<button class="scta">📝 Draft</button>`}</div>`;
 }
 function editSale(id){
   const r = SL().rows.find(x => x.id === id); if (!r) return;
