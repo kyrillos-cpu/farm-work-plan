@@ -1292,7 +1292,7 @@ function salesPanel(){
     ${ed && mgr ? `<button class="btn r full" style="margin-top:6px" onclick="delSale('${escv(ed.id)}')">مسح النقلة</button>` : ''}
     ${!mgr ? `<div class="muted" style="margin-top:6px">💰 صافي الفاتورة بيدخل الخزنة الأم عند المدير، مش عهدتك</div>` : ''}</div>`;
   setTimeout(salePreview, 0);
-  if (pend.length) h += `<div class="sec" style="color:#975e15">⏳ مستنية الفاتورة (${pend.length})</div>` + pend.map(saleCard).join('');
+  if (pend.length) h += `<div class="sec" style="color:#975e15">📝 Draft — مستنية الفاتورة (${pend.length})</div>` + pend.map(saleCard).join('');
   h += `<div class="sec" style="color:#2a6b53">✔ مكتملة (${done.length})</div>`;
   const used = [...new Set(done.map(r => r.tab))];
   if (used.length > 1) h += `<div class="chips">${['', ...used].map(t => `<button class="chip ${SFILTER === t ? 'on' : ''}" onclick="SFILTER='${escv(t)}';render()">${t ? esc(cropName(t)) : 'الكل'}</button>`).join('')}</div>`;
@@ -1311,7 +1311,7 @@ function saleCard(r){
       <div class="sm">${meta}</div>
       ${!ok ? `<div class="sm" style="color:#975e15">ناقص: ${saleMissing(r).map(esc).join('، ')}</div>` : ''}
       ${old ? `<div class="sm">📁 قديمة — فلوسها في الخزنة من الأول</div>` : ''}
-      ${ok && !old ? (() => { const cr = CASHL().find(x => x.ref === 'sale:' + SL().year + ':' + r.tab + ':' + r.row); return !cr ? '' : cr.to === 'wait' ? '<div class="sm" style="color:#a06a1c;font-weight:700">⏳ فلوسها في خزنة الانتظار</div>' : `<div class="sm" style="color:var(--ok);font-weight:700">✔ تم التسليم للخزنة الأم${cr.recv ? ' — ' + esc(String(cr.recv).split(' ')[0]) : ''}</div>`; })() : ''}
+      ${ok && !old ? (() => { const cr = CASHL().find(x => x.ref === 'sale:' + SL().year + ':' + r.tab + ':' + r.row); return !cr ? '' : cr.to === 'wait' ? '<div class="sm" style="color:#a06a1c;font-weight:700">📤 Submitted — فلوسها في خزنة الانتظار</div>' : `<div class="sm" style="color:var(--ok);font-weight:700">✔ Received — في الخزنة الأم${cr.recv ? ' · ' + esc(String(cr.recv).split(' ')[0]) : ''}</div>`; })() : ''}
       ${r.by && r.by !== S.me.name ? `<div class="sm">✍ سجّلها ${esc(r.by)}</div>` : ''}
       ${r.notes ? `<div class="sm">📝 ${esc(r.notes)}</div>` : ''}</div>
     ${ok ? `<b class="snet" style="${old ? 'color:var(--m)' : ''}">${num(c.net)}</b>` : `<button class="scta">📝 Draft</button>`}</div>`;
@@ -1507,8 +1507,8 @@ function anaFlow(crop){
   const inv = R.filter(x => nz(x.aggW) !== ''), pend = R.length - inv.length;
   const pre = 'sale:' + sl.year + ':', C = CASHL().filter(c => String(c.ref || '').indexOf(pre) === 0 && R.some(x => c.ref === pre + x.tab + ':' + x.row));
   const w = C.filter(c => c.to === 'wait'), m = C.filter(c => c.to === 'main'), sum = L => L.reduce((a, c) => a + (Number(c.amount) || 0), 0);
-  return `<div class="aflow"><span>🚚 ${R.length} نقلة</span><span>🧾 وصلت فاتورتها ${inv.length}</span>${pend ? `<span class="p">⏳ لسه فاتورتها ${pend}</span>` : ''}</div>
-    ${C.length ? `<div class="aflow">${m.length ? `<span class="ok">✔ تم التسليم للخزنة الأم ${m.length} — ${num(sum(m))}</span>` : ''}${w.length ? `<span class="p">⏳ في خزنة الانتظار ${w.length} — ${num(sum(w))}</span>` : ''}</div>` : ''}`;
+  return `<div class="aflow"><span>🚚 ${R.length} نقلة</span><span>🧾 وصلت فاتورتها ${inv.length}</span>${pend ? `<span class="p">📝 Draft ${pend}</span>` : ''}</div>
+    ${C.length ? `<div class="aflow">${m.length ? `<span class="ok">✔ Received ${m.length} — ${num(sum(m))}</span>` : ''}${w.length ? `<span class="p">📤 Submitted ${w.length} — ${num(sum(w))}</span>` : ''}</div>` : ''}`;
 }
 function waitCard(){
   const L = waitRows(), mgr = S.me.role === 'manager';
@@ -1519,8 +1519,8 @@ function waitCard(){
     <div class="muted" style="margin:2px 0 8px">${L.length} ${L.length === 1 ? 'فاتورة' : 'فواتير'} مبيعات اتحصّلت ${mgr ? 'ولسه ما استلمتش فلوسها — أول ما تستلم علّم عليها وهتدخل الخزنة الأم' : 'ومستنية المدير يستلم فلوسها'}</div>`;
   h += L.map(c => `<div class="crow">${mgr ? `<input type="checkbox" class="wchk" ${WSEL.includes(c.id) ? 'checked' : ''} onchange="WSEL=this.checked?WSEL.concat('${c.id}'):WSEL.filter(x=>x!=='${c.id}');render(true)">` : ''}
       <div style="flex:1;min-width:0"><div><b>${esc(c.item || '')}</b> · ${esc(c.party || '')}</div><div class="muted">${dm(c.date)}${c.qty ? ' · ' + esc(c.qty) : ''} · ✍ ${esc(c.by || '')}</div></div>
-      <div style="text-align:end;white-space:nowrap"><b style="color:#a06a1c">${num(c.amount)}</b>${mgr ? `<div><button class="erpb" onclick="run('recvSale',{ids:['${c.id}']},'✔ دخلت الخزنة الأم')">✔ تم التسليم</button></div>` : ''}</div></div>`).join('');
-  if (mgr && L.length > 1) h += `<div class="btns" style="margin-top:8px"><button class="btn" onclick="WSEL=${sel.length === L.length ? '[]' : 'waitRows().map(c=>c.id)'};render(true)">${sel.length === L.length ? 'إلغاء التحديد' : '☑ حدد الكل'}</button>${sel.length ? `<button class="btn b" onclick="run('recvSale',{ids:WSEL.slice()},'✔ دخلت الخزنة الأم');WSEL=[]">✔ تم تسليم المحدد (${sel.length}) — ${num(selTot)}</button>` : ''}</div>`;
+      <div style="text-align:end;white-space:nowrap"><b style="color:#a06a1c">${num(c.amount)}</b>${mgr ? `<div><button class="erpb" onclick="run('recvSale',{ids:['${c.id}']},'✔ دخلت الخزنة الأم')">✔ Received</button></div>` : ''}</div></div>`).join('');
+  if (mgr && L.length > 1) h += `<div class="btns" style="margin-top:8px"><button class="btn" onclick="WSEL=${sel.length === L.length ? '[]' : 'waitRows().map(c=>c.id)'};render(true)">${sel.length === L.length ? 'إلغاء التحديد' : '☑ حدد الكل'}</button>${sel.length ? `<button class="btn b" onclick="run('recvSale',{ids:WSEL.slice()},'✔ دخلت الخزنة الأم');WSEL=[]">✔ Received للمحدد (${sel.length}) — ${num(selTot)}</button>` : ''}</div>`;
   return h + `</div>`;
 }
 function erpCard(){
