@@ -149,6 +149,8 @@ details#addform,.card details{scroll-margin-top:120px}
 .lsub button{border:0;background:#fffaf1;color:#7a5216;border-radius:9px;padding:7px 4px;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
 .lsub button.on{background:#a06a1c;color:#fff}
 .plots{background:#f3f7f5;border-radius:12px;padding:8px;margin:6px 0 8px}.plots .chip{margin:2px}.padd{border-style:dashed!important;color:var(--g)}
+.wcard{border-inline-start:5px solid #a06a1c;background:#fffaf1}.wchk{width:20px;height:20px;margin:0 0 0 8px;accent-color:#a06a1c;flex:none}
+.aflow{display:flex;flex-wrap:wrap;gap:5px;margin:6px 0 2px}.aflow span{background:#eef2f1;border-radius:8px;padding:2px 8px;font-size:12px;font-weight:700;color:#3d4a44}.aflow .p{background:#fbecd3;color:#7a5216}.aflow .ok{background:#dcefe5;color:#2a6b53}
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link id="cairo-font" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap">
@@ -296,7 +298,7 @@ async function flush(){
   if (failed && !OUTBOX.length) await refresh(true);
   softRender();
 }
-const ACTL = { addPlot: 'إضافة حوشة', delPlot: 'حذف حوشة', clsCash: 'تصنيف مصروف', saveSale: 'نقلة مبيعات', delSale: 'مسح نقلة مبيعات', addCash: 'حركة خزنة', addWork: 'أمر تشغيل', addReq: 'طلب', addBudget: 'بند بادجيت', addLeave: 'إجازة', delCash: 'مسح حركة', erpCash: 'علامة ERP' };
+const ACTL = { recvSale: 'استلام فلوس فواتير', addPlot: 'إضافة حوشة', delPlot: 'حذف حوشة', clsCash: 'تصنيف مصروف', saveSale: 'نقلة مبيعات', delSale: 'مسح نقلة مبيعات', addCash: 'حركة خزنة', addWork: 'أمر تشغيل', addReq: 'طلب', addBudget: 'بند بادجيت', addLeave: 'إجازة', delCash: 'مسح حركة', erpCash: 'علامة ERP' };
 setInterval(() => { if (OUTBOX.length) flush(); }, 15000);
 window.addEventListener('online', () => flush());
 function saveCache(){ try { localStorage.setItem('fwp_cache', JSON.stringify({ pin: PIN, S })); } catch (e) {} }
@@ -372,6 +374,7 @@ function localApply(a, d){
     if (r) Object.assign(r, v); else S.sales.rows.push(Object.assign({ id: tmp, row: 0, by: me }, v));
     if (d.trader && !S.sales.traders.includes(d.trader)) S.sales.traders.push(d.trader);
   }
+  if (a === 'recvSale') d.ids.forEach(id => { const c = CASHL().find(x => x.id === id); if (c && c.to === 'wait') { c.to = 'main'; c.date = d.date || addDays(0); c.recv = nowStr() + ' · ' + me; } });
   if (a === 'delSale' && S.sales && S.sales.rows) S.sales.rows = S.sales.rows.filter(x => !(x.tab === d.tab && Number(x.row) === Number(d.row)));
   if (a === 'erpCash') d.ids.forEach(id => { const c = CASHL().find(x => x.id === id); if (c) { c.erp = d.on ? 'تم' : ''; c.erpAt = d.on ? nowStr() : ''; } });
   if (a === 'delCash') {
@@ -416,14 +419,20 @@ function askFor(a, d){
     editReq: 'تحفظ التعديل على الطلب ده؟', editWork: 'تحفظ التعديل على الشغلانة دي؟', editLog: 'تحفظ التعديل على الرسالة دي؟',
     editBudget: 'تحفظ التعديل على البند ده؟', priWork: 'تغيّر أولوية الشغلانة لـ «' + d.priority + '»؟', priBudget: 'تغيّر أولوية البند لـ «' + d.priority + '»؟',
     clsCash: d.cls === 'asset' ? 'تحوّل المصروف ده لـ Asset؟' : 'تحوّل المصروف ده لـ Expense؟', saveSettings: 'تحفظ التعديل ده في الإعدادات؟',
-    undoOrder: 'ترجّع الأمر ده إنه لسه متنفذش؟', setBudget: d.status === 'ملغي' ? 'تلغي البند ده؟' : d.status === 'تم' ? '' : 'ترجّع البند ده؟',
+    undoOrder: 'ترجّع الأمر ده إنه لسه متنفذش؟', setBudget: d.status === 'ملغي' ? 'تلغي البند ده؟' : d.status === 'تم' ? 'تعلّم البند ده إنه اتنفذ؟' : 'ترجّع البند ده؟',
     payWork: 'تحفظ تعديل الحساب ده؟'
   };
-  if (a === 'erpCash' && d.on === false && (d.ids || []).length === 1) return 'تشيل علامة الـ ERP من الحركة دي؟';
+  if (a === 'recvSale') { const L = CASHL().filter(c => (d.ids || []).includes(c.id)); return 'تأكد إنك استلمت فلوس ' + (L.length === 1 ? 'الفاتورة دي' : L.length + ' فواتير') + ' — ' + num(L.reduce((x, c) => x + (Number(c.amount) || 0), 0)) + ' جنيه؟ هتدخل الخزنة الأم.'; }
+  // أي علامة ✔ أو تغيير حالة بيسأل الأول (عشان الضغطة الغلط)
+  if (a === 'erpCash' && (d.ids || []).length === 1) return d.on === false ? 'تشيل علامة الـ ERP من الحركة دي؟' : 'تأكد إن الحركة دي اتسجلت على الـ ERP؟';
+  if (a === 'approveWork') return d.approval === 'معتمد' ? 'تعتمد الشغلانة دي؟' : 'ترفض الشغلانة دي؟';
+  if (a === 'doneOrder') return 'تعلّم الأمر ده إنه اتنفذ؟';
+  if (a === 'decideLeave' && d.status === 'معتمد') return 'تعتمد طلب الإجازة ده؟';
+  if (a === 'returnLeave') return 'تسجّل إنه رجع من الإجازة يوم ' + d.date + '؟';
   if ((a === 'itemWork' || a === 'itemReq') && d.op === 'note') return 'تحفظ الملاحظة دي؟';
-  if (a === 'itemWork' && d.op === 'toggle') { const w = S.work.find(x => x.id === d.id), it = w ? itemsOf(w) : []; if (it[d.idx] && it[d.idx].done) return 'تشيل علامة ✔ من البند ده؟'; }
-  if (a === 'itemReq' && d.op === 'toggle') { const r = S.requests.find(x => x.id === d.id), it = r ? itemsOf(r) : []; if (it[d.idx] && it[d.idx].done) return 'تشيل علامة ✔ من البند ده؟'; }
-  if (a === 'updWork') { const w = S.work.find(x => x.id === d.id); if (w && w.status === 'تم' && d.status !== 'تم') return 'ترجّع الشغلانة دي إنها لسه متخلصتش؟'; }
+  if (a === 'itemWork' && d.op === 'toggle') { const w = S.work.find(x => x.id === d.id), it = w ? itemsOf(w) : []; return it[d.idx] && it[d.idx].done ? 'تشيل علامة ✔ من البند ده؟' : 'تعلّم البند ده إنه خلص ✔؟'; }
+  if (a === 'itemReq' && d.op === 'toggle') { const r = S.requests.find(x => x.id === d.id), it = r ? itemsOf(r) : []; return it[d.idx] && it[d.idx].done ? 'تشيل علامة ✔ من البند ده؟' : 'تعلّم البند ده إنه خلص ✔؟'; }
+  if (a === 'updWork') { const w = S.work.find(x => x.id === d.id); if (w && w.status === 'تم' && d.status !== 'تم') return 'ترجّع الشغلانة دي إنها لسه متخلصتش؟'; if (d.status && (!w || w.status !== d.status)) return 'تغيّر حالة الشغلانة لـ «' + d.status + '»؟'; }
   if (a === 'setStaff' && (S.staff || []).some(x => x.name === d.name)) return 'تغيّر الرصيد السابق لـ ' + d.name + ' لـ ' + d.opening + '؟';
   return M[a] || '';
 }
@@ -481,7 +490,7 @@ const isMine = o => o.to === S.me.name || o.to === 'الكل';
 const myOpenWork = () => S.work.filter(w => isAssignee(w) && w.status !== 'تم' && (!w.approval || w.approval === 'معتمد') && (isTask(w) || w.date <= addDays(0))).length;
 const openOrders  = () => S.orders.filter(o => o.status !== 'تم' && isMine(o)).length;
 const TABS = {
-  manager:   [['النهارده', sumView], ['التحليلات', anaView], ['الطلبات', reqView, pendingReqs], ['الشغل', workView, () => S.work.filter(w => w.approval === 'بانتظار').length], ['البادجيت', budView, openBudget], ['الإجازات', leaveView, () => LV().filter(l => l.status === 'بانتظار').length + lvLate().length], ['الخزنة', cashView], ['التسجيل', usersView]],
+  manager:   [['النهارده', sumView], ['التحليلات', anaView], ['الطلبات', reqView, pendingReqs], ['الشغل', workView, () => S.work.filter(w => w.approval === 'بانتظار').length], ['البادجيت', budView, openBudget], ['الإجازات', leaveView, () => LV().filter(l => l.status === 'بانتظار').length + lvLate().length], ['الخزنة', cashView, () => waitRows().length], ['التسجيل', usersView]],
   engineer:  [['الشغل', workView, myOpenWork], ['طلباتي', reqView], ['العهدة', cashView], ['البادجيت', budView, openBudget], ['المبيعات', salesPanel, () => ((SL() || {}).rows || []).filter(r => !saleDone(r) && r.by === S.me.name).length], ['الإجازات', leaveView]],
   supervisor:[['الشغل', workView, myOpenWork]],
   accountant:[['العهدة', cashView]]
@@ -1126,7 +1135,7 @@ function plotAdd(){ const n = val('c_newplot').trim(); if (!n) return toast('ا�
 let CBOX = 'main', CKIND = 'بيع', CMONTH = '', CCLS = '', CFLT = '', ASSETS_OPEN = false, LOANS_OPEN = false, LOANP = '';
 const isAsset = c => c.kind === 'مصروف' && c.cls === 'asset';
 const CASHL = () => (S && S.cash) || [];
-const boxName = b => b === 'main' ? 'الخزنة الأم' : b.indexOf('custody:') === 0 ? 'عهدة ' + b.slice(8) : '';
+const boxName = b => b === 'main' ? 'الخزنة الأم' : b === 'wait' ? 'خزنة الانتظار' : b.indexOf('custody:') === 0 ? 'عهدة ' + b.slice(8) : '';
 function cashBal(){
   const b = {};
   CASHL().forEach(c => { const a = Number(c.amount) || 0; if (c.from) b[c.from] = (b[c.from] || 0) - a; if (c.to) b[c.to] = (b[c.to] || 0) + a; });
@@ -1201,8 +1210,8 @@ function cashView(){
     h += `<div class="card" style="text-align:center;padding:6px 10px"><span class="muted" style="font-size:12px">رصيد عهدتك</span> <b style="font-size:19px">${num(bal[CBOX] || 0)}</b> <span class="muted" style="font-size:12px">جنيه</span></div>`;
   }
   h += cashForm();
-  if (mgr) h += erpCard() + (CBOX === 'main' ? assetsCard() + loansCard() : '');
-  else h += expCard() + erpCard();
+  if (mgr) h += waitCard() + erpCard() + (CBOX === 'main' ? assetsCard() + loansCard() : '');
+  else h += waitCard() + expCard() + erpCard();
   const L = ledger(CBOX);
   const months = [...new Set(L.map(x => String(x.c.date).slice(0, 7)))].sort().reverse();
   if (!CMONTH || !months.includes(CMONTH)) CMONTH = months[0] || '';
@@ -1302,6 +1311,7 @@ function saleCard(r){
       <div class="sm">${meta}</div>
       ${!ok ? `<div class="sm" style="color:#975e15">ناقص: ${saleMissing(r).map(esc).join('، ')}</div>` : ''}
       ${old ? `<div class="sm">📁 قديمة — فلوسها في الخزنة من الأول</div>` : ''}
+      ${ok && !old ? (() => { const cr = CASHL().find(x => x.ref === 'sale:' + SL().year + ':' + r.tab + ':' + r.row); return !cr ? '' : cr.to === 'wait' ? '<div class="sm" style="color:#a06a1c;font-weight:700">⏳ فلوسها في خزنة الانتظار</div>' : `<div class="sm" style="color:var(--ok);font-weight:700">✔ اتستلمت${cr.recv ? ' ' + esc(String(cr.recv).split(' ')[0]) : ''} — في الخزنة الأم</div>`; })() : ''}
       ${r.by && r.by !== S.me.name ? `<div class="sm">✍ سجّلها ${esc(r.by)}</div>` : ''}
       ${r.notes ? `<div class="sm">📝 ${esc(r.notes)}</div>` : ''}</div>
     ${ok ? `<b class="snet" style="${old ? 'color:var(--m)' : ''}">${num(c.net)}</b>` : `<button class="scta">🧾 كمّل</button>`}</div>`;
@@ -1413,7 +1423,7 @@ function anaView(){
     p.rows.slice().sort((x, y) => (y[0] === 'الإجمالي') - (x[0] === 'الإجمالي')).forEach(r => {
       const tot = r[0] === 'الإجمالي', has = r.slice(1).some(anaVal);
       if (!has && !tot) return;
-      h += `<div class="card ana ${tot ? 'tot' : ''}"><div class="row"><b style="font-size:16px">${tot ? '🧮 ' : ''}${esc(r[0])}</b>${iNet >= 0 ? `<b class="anet">${esc(anaVal(r[iNet]) || '-')}</b>` : ''}</div>
+      h += `<div class="card ana ${tot ? 'tot' : ''}"><div class="row"><b style="font-size:16px">${tot ? '🧮 ' : ''}${esc(r[0])}</b>${iNet >= 0 ? `<b class="anet">${esc(anaVal(r[iNet]) || '-')}</b>` : ''}</div>${anaFlow(tot ? '' : r[0])}
         <div class="agrid">${hd.slice(1).map((k, j) => j + 1 === iNet ? '' : `<div><span>${esc(k)}</span><b>${esc(anaVal(r[j + 1]) || '-')}</b></div>`).join('')}</div></div>`;
     });
     return h;
@@ -1456,7 +1466,7 @@ let ERPONLY = false;
 const erpOk = c => erpMain(c) || (c.kind === 'مصروف' && String(c.from || '').startsWith('custody:'));
 // المدير والمحاسب يعلّموا على أي حركة، المهندس على مصاريف عهدته بس
 const canErp = c => S.me.role === 'manager' || S.me.role === 'accountant' || c.from === 'custody:' + S.me.name;
-const erpMain = c => !LOANK.includes(c.kind) && !['تحويل', 'رد عهدة', 'رصيد أول المدة'].includes(c.kind) && !String(c.from || '').startsWith('custody:') && !String(c.to || '').startsWith('custody:');
+const erpMain = c => c.to !== 'wait' && !LOANK.includes(c.kind) && !['تحويل', 'رد عهدة', 'رصيد أول المدة'].includes(c.kind) && !String(c.from || '').startsWith('custody:') && !String(c.to || '').startsWith('custody:');
 const notInErp = () => CASHL().filter(c => !c.erp && erpOk(c)).sort((a, b) => String(a.date).localeCompare(String(b.date)) || String(a.created).localeCompare(String(b.created)));
 // تجميع حسب اللي سجّل: [[الاسم, {n عدد, a مبلغ}]]
 function byPerson(L){
@@ -1485,6 +1495,33 @@ function expExport(){
   rows.push([], ['الإجمالي', '', L.reduce((a, c) => a + (Number(c.amount) || 0), 0)]);
   byPerson(L).forEach(([n, k]) => rows.push(['', 'سجّلها ' + n, k.a]));
   csvDownload('كل-المصروفات', ['التاريخ', 'البيان', 'المبلغ', 'النوع', 'التصنيف', 'الحوشة', 'اتصرف من', 'سجّلها', 'وقت التسجيل', 'ERP', 'علّم الـ ERP'], rows);
+}
+/* ===== خزنة الانتظار: فواتير مبيعات اتحصّلت ولسه المدير ما استلمش فلوسها ===== */
+let WSEL = [], WAIT_OPEN = true;
+const waitRows = () => CASHL().filter(c => c.to === 'wait').sort(cashSort);
+// حالة النقلات والفلوس لمحصول (أو للكل): كام نقلة، كام وصلت فاتورتها، والفلوس فين
+function anaFlow(crop){
+  const sl = SL(); if (!sl || String(sl.year) !== String(AYEAR) || !sl.rows) return '';
+  const R = sl.rows.filter(x => !crop || cropName(x.tab) === crop || x.tab === crop);
+  if (!R.length) return '';
+  const inv = R.filter(x => nz(x.aggW) !== ''), pend = R.length - inv.length;
+  const pre = 'sale:' + sl.year + ':', C = CASHL().filter(c => String(c.ref || '').indexOf(pre) === 0 && R.some(x => c.ref === pre + x.tab + ':' + x.row));
+  const w = C.filter(c => c.to === 'wait'), m = C.filter(c => c.to === 'main'), sum = L => L.reduce((a, c) => a + (Number(c.amount) || 0), 0);
+  return `<div class="aflow"><span>🚚 ${R.length} نقلة</span><span>🧾 وصلت فاتورتها ${inv.length}</span>${pend ? `<span class="p">⏳ لسه فاتورتها ${pend}</span>` : ''}</div>
+    ${C.length ? `<div class="aflow">${m.length ? `<span class="ok">✔ اتستلم ${m.length} — ${num(sum(m))}</span>` : ''}${w.length ? `<span class="p">⏳ في خزنة الانتظار ${w.length} — ${num(sum(w))}</span>` : ''}</div>` : ''}`;
+}
+function waitCard(){
+  const L = waitRows(), mgr = S.me.role === 'manager';
+  if (!L.length) return '';
+  WSEL = WSEL.filter(id => L.some(c => c.id === id));
+  const tot = L.reduce((a, c) => a + (Number(c.amount) || 0), 0), sel = L.filter(c => WSEL.includes(c.id)), selTot = sel.reduce((a, c) => a + (Number(c.amount) || 0), 0);
+  let h = `<div class="card wcard"><div class="row"><b>⏳ خزنة الانتظار</b><b style="font-size:18px;color:#a06a1c">${num(tot)}</b></div>
+    <div class="muted" style="margin:2px 0 8px">${L.length} ${L.length === 1 ? 'فاتورة' : 'فواتير'} مبيعات اتحصّلت ${mgr ? 'ولسه ما استلمتش فلوسها — أول ما تستلم علّم عليها وهتدخل الخزنة الأم' : 'ومستنية المدير يستلم فلوسها'}</div>`;
+  h += L.map(c => `<div class="crow">${mgr ? `<input type="checkbox" class="wchk" ${WSEL.includes(c.id) ? 'checked' : ''} onchange="WSEL=this.checked?WSEL.concat('${c.id}'):WSEL.filter(x=>x!=='${c.id}');render(true)">` : ''}
+      <div style="flex:1;min-width:0"><div><b>${esc(c.item || '')}</b> · ${esc(c.party || '')}</div><div class="muted">${dm(c.date)}${c.qty ? ' · ' + esc(c.qty) : ''} · ✍ ${esc(c.by || '')}</div></div>
+      <div style="text-align:end;white-space:nowrap"><b style="color:#a06a1c">${num(c.amount)}</b>${mgr ? `<div><button class="erpb" onclick="run('recvSale',{ids:['${c.id}']},'✔ دخلت الخزنة الأم')">✔ استلمت</button></div>` : ''}</div></div>`).join('');
+  if (mgr && L.length > 1) h += `<div class="btns" style="margin-top:8px"><button class="btn" onclick="WSEL=${sel.length === L.length ? '[]' : 'waitRows().map(c=>c.id)'};render(true)">${sel.length === L.length ? 'إلغاء التحديد' : '☑ حدد الكل'}</button>${sel.length ? `<button class="btn b" onclick="run('recvSale',{ids:WSEL.slice()},'✔ دخلت الخزنة الأم');WSEL=[]">✔ استلمت المحدد (${sel.length}) — ${num(selTot)}</button>` : ''}</div>`;
+  return h + `</div>`;
 }
 function erpCard(){
   const L = notInErp(), tot = L.reduce((a, c) => a + (Number(c.amount) || 0), 0);
